@@ -1,0 +1,1 @@
+Before doing anything, read `backend/docs/CONTEXT.md`, `backend/PROJECT_STATE.md`, `backend/docs/DECISIONS.md`, `backend/docs/INTERFACES.md` and, for UI work, `frontend/docs/UI-STATE.md` and `frontend/docs/UI-SOURCES.md`. Follow every rule in `CONTEXT.md`.
