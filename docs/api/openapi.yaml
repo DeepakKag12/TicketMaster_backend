@@ -283,31 +283,101 @@ paths:
                 $ref: "#/components/schemas/RoleAreaSummaryResponse"
         "403":
           $ref: "#/components/responses/ProblemResponse"
+  # --- Phase 1C: Catalog, Discovery, Search & Favorites ---
   /home:
     get:
       tags: [Catalog]
-      summary: City-personalized home feed shelves (Phase 1C)
+      summary: City-personalized home feed shelves
+      parameters:
+        - in: query
+          name: city
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Home feed shelves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeFeedResponse"
   /cities:
     get:
       tags: [Catalog]
-      summary: List active cities (Phase 1C)
+      summary: List active cities
       responses:
         "200":
           description: City list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CityDto"
   /events:
     get:
       tags: [Catalog]
-      summary: Browse events with filters, sorting, and cursor pagination (Phase 1C)
+      summary: Browse events with filters, sorting, and cursor pagination
+      parameters:
+        - in: query
+          name: city
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            $ref: "#/components/schemas/EventCategory"
+        - in: query
+          name: genre
+          schema:
+            type: string
+        - in: query
+          name: language
+          schema:
+            type: string
+        - in: query
+          name: dateFrom
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: dateTo
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: minPrice
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: maxPrice
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [popularity, date, price_asc, price_desc]
+            default: popularity
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
       responses:
         "200":
           description: Paginated event list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPageResponse"
   /events/{slug}:
     get:
       tags: [Catalog]
-      summary: Get event details and grouped showtimes (Phase 1C)
+      summary: Get event details and showtimes grouped by venue and date
       parameters:
         - in: path
           name: slug
@@ -317,10 +387,16 @@ paths:
       responses:
         "200":
           description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
   /attractions/{slug}:
     get:
       tags: [Catalog]
-      summary: Get artist/team/performer profile and upcoming events (Phase 1C)
+      summary: Get artist/team/performer profile and upcoming events
       parameters:
         - in: path
           name: slug
@@ -330,10 +406,16 @@ paths:
       responses:
         "200":
           description: Attraction details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttractionDetailResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
   /venues/{slug}:
     get:
       tags: [Catalog]
-      summary: Get venue profile and upcoming showtimes (Phase 1C)
+      summary: Get venue profile and upcoming showtimes
       parameters:
         - in: path
           name: slug
@@ -343,22 +425,208 @@ paths:
       responses:
         "200":
           description: Venue details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueDetailResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
   /search/suggest:
     get:
       tags: [Search]
-      summary: Autocomplete suggestions grouped by events, attractions, and venues (Phase 1C)
+      summary: Autocomplete suggestions grouped by events, attractions, and venues
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - in: query
+          name: city
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Grouped suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchSuggestResponse"
+  /search/events:
+    get:
+      tags: [Search]
+      summary: Search events using weighted full-text and trigram typo tolerance
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: city
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            $ref: "#/components/schemas/EventCategory"
+        - in: query
+          name: genre
+          schema:
+            type: string
+        - in: query
+          name: language
+          schema:
+            type: string
+        - in: query
+          name: dateFrom
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: dateTo
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: minPrice
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: maxPrice
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [popularity, date, price_asc, price_desc]
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Paginated event search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPageResponse"
+  /search/attractions:
+    get:
+      tags: [Search]
+      summary: Search attractions/artists using full-text and trigram typo tolerance
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Paginated attraction search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttractionPageResponse"
+  /search/venues:
+    get:
+      tags: [Search]
+      summary: Search venues using full-text and trigram typo tolerance
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: city
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Paginated venue search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenuePageResponse"
   /favorites:
     get:
       tags: [Favorites]
-      summary: List caller favorites (Phase 1C)
+      summary: List caller favorites and follows
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: type
+          required: false
+          schema:
+            $ref: "#/components/schemas/FavoriteTargetType"
       responses:
         "200":
           description: Favorites list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoritesResponse"
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+  /favorites/{targetType}/{targetId}:
+    put:
+      tags: [Favorites]
+      summary: Favorite an event or follow an attraction/venue
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: targetType
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteTargetType"
+        - in: path
+          name: targetId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Favorite saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [Favorites]
+      summary: Unfavorite an event or unfollow an attraction/venue
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: targetType
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteTargetType"
+        - in: path
+          name: targetId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Favorite removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteMutationResponse"
 
   # --- Phase 2–5 module skeletons ---
   /showtimes/{showtimeId}/seats:
@@ -748,3 +1016,531 @@ components:
         managedEventCount:
           type: integer
           format: int64
+
+    EventCategory:
+      type: string
+      enum: [CONCERTS, MOVIES, SPORTS, COMEDY, THEATRE, WORKSHOPS]
+
+    EventStatus:
+      type: string
+      enum: [ON_SALE, OFF_SALE, SOLD_OUT, CANCELLED, POSTPONED, RESCHEDULED]
+
+    ShowtimeAvailability:
+      type: string
+      enum: [AVAILABLE, FILLING_FAST, SOLD_OUT]
+
+    FavoriteTargetType:
+      type: string
+      enum: [EVENT, ATTRACTION, VENUE]
+
+    CityDto:
+      type: object
+      required: [id, name, slug, state, latitude, longitude, popular]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        state:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        popular:
+          type: boolean
+
+    PriceRangeDto:
+      type: object
+      required: [minMinorUnits, maxMinorUnits, currency]
+      properties:
+        minMinorUnits:
+          type: integer
+          format: int64
+        maxMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+
+    EventSummaryDto:
+      type: object
+      required: [id, title, slug, category, genre, language, posterUrl, status, highDemand, popularityScore]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: string
+        category:
+          $ref: "#/components/schemas/EventCategory"
+        genre:
+          type: string
+        language:
+          type: string
+        posterUrl:
+          type: string
+        bannerUrl:
+          type: string
+        status:
+          $ref: "#/components/schemas/EventStatus"
+        highDemand:
+          type: boolean
+        popularityScore:
+          type: integer
+        nextShowtimeStart:
+          type: string
+          format: date-time
+          nullable: true
+        primaryVenueName:
+          type: string
+          nullable: true
+        primaryCityName:
+          type: string
+          nullable: true
+        primaryCitySlug:
+          type: string
+          nullable: true
+        minPriceMinorUnits:
+          type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+
+    FeedShelfDto:
+      type: object
+      required: [id, title, events]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+          nullable: true
+        category:
+          $ref: "#/components/schemas/EventCategory"
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+
+    HomeFeedResponse:
+      type: object
+      required: [citySlug, hero, shelves]
+      properties:
+        citySlug:
+          type: string
+          nullable: true
+        cityName:
+          type: string
+          nullable: true
+        hero:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+        shelves:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedShelfDto"
+
+    AttractionSummaryDto:
+      type: object
+      required: [id, name, slug, primaryGenre, imageUrl]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        primaryGenre:
+          type: string
+        imageUrl:
+          type: string
+        upcomingEventCount:
+          type: integer
+
+    VenueSummaryDto:
+      type: object
+      required: [id, name, slug, cityName, citySlug, address, totalCapacity]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        cityName:
+          type: string
+        citySlug:
+          type: string
+        address:
+          type: string
+        totalCapacity:
+          type: integer
+
+    ShowtimeSlotDto:
+      type: object
+      required: [id, startTime, endTime, status, availability, availableSeats, totalSeats, minPriceMinorUnits, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+        availability:
+          $ref: "#/components/schemas/ShowtimeAvailability"
+        availableSeats:
+          type: integer
+        totalSeats:
+          type: integer
+        minPriceMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        dynamicPricingEnabled:
+          type: boolean
+
+    VenueShowtimesGroupDto:
+      type: object
+      required: [venueId, name, slug, cityName, address, latitude, longitude, timezone, showtimes]
+      properties:
+        venueId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        cityName:
+          type: string
+        citySlug:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        timezone:
+          type: string
+        parkingInfo:
+          type: string
+          nullable: true
+        accessibilityInfo:
+          type: string
+          nullable: true
+        showtimes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShowtimeSlotDto"
+
+    EventDetailResponse:
+      type: object
+      required: [id, title, slug, description, category, genre, language, durationMins, posterUrl, bannerUrl, tags, highDemand, ticketLimitPerOrder, status, attractions, showtimesByVenue, relatedEvents]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: "#/components/schemas/EventCategory"
+        genre:
+          type: string
+        language:
+          type: string
+        durationMins:
+          type: integer
+        ageRating:
+          type: string
+          nullable: true
+        posterUrl:
+          type: string
+        bannerUrl:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        highDemand:
+          type: boolean
+        ticketLimitPerOrder:
+          type: integer
+        info:
+          type: string
+          nullable: true
+        pleaseNote:
+          type: string
+          nullable: true
+        accessibilityInfo:
+          type: string
+          nullable: true
+        onSaleAt:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: "#/components/schemas/EventStatus"
+        priceRange:
+          $ref: "#/components/schemas/PriceRangeDto"
+          nullable: true
+        attractions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttractionSummaryDto"
+        showtimesByVenue:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenueShowtimesGroupDto"
+        relatedEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+
+    AttractionDetailResponse:
+      type: object
+      required: [id, name, slug, bio, primaryGenre, imageUrl, bannerUrl, socialLinks, followerCount, following, upcomingEvents]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        bio:
+          type: string
+        primaryGenre:
+          type: string
+        imageUrl:
+          type: string
+        bannerUrl:
+          type: string
+        socialLinks:
+          type: object
+          additionalProperties:
+            type: string
+        followerCount:
+          type: integer
+          format: int64
+        following:
+          type: boolean
+        upcomingEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+
+    VenueSectionSummaryDto:
+      type: object
+      required: [id, name, tierType, basePriceMinorUnits, currency, colorHex, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        tierType:
+          type: string
+        basePriceMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        colorHex:
+          type: string
+        kind:
+          type: string
+        capacity:
+          type: integer
+
+    VenueDetailResponse:
+      type: object
+      required: [id, name, slug, cityName, citySlug, address, latitude, longitude, timezone, totalCapacity, followerCount, following, sections, upcomingEvents]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        cityName:
+          type: string
+        citySlug:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        timezone:
+          type: string
+        parkingInfo:
+          type: string
+          nullable: true
+        accessibilityInfo:
+          type: string
+          nullable: true
+        totalCapacity:
+          type: integer
+        followerCount:
+          type: integer
+          format: int64
+        following:
+          type: boolean
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenueSectionSummaryDto"
+        upcomingEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+
+    SuggestItemDto:
+      type: object
+      required: [id, label, slug, type]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        slug:
+          type: string
+        type:
+          $ref: "#/components/schemas/FavoriteTargetType"
+        subtitle:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+
+    SearchSuggestResponse:
+      type: object
+      required: [query, events, attractions, venues]
+      properties:
+        query:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/SuggestItemDto"
+        attractions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SuggestItemDto"
+        venues:
+          type: array
+          items:
+            $ref: "#/components/schemas/SuggestItemDto"
+
+    EventPageResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummaryDto"
+        page:
+          $ref: "#/components/schemas/CursorPageInfo"
+
+    AttractionPageResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttractionSummaryDto"
+        page:
+          $ref: "#/components/schemas/CursorPageInfo"
+
+    VenuePageResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenueSummaryDto"
+        page:
+          $ref: "#/components/schemas/CursorPageInfo"
+
+    FavoriteMutationResponse:
+      type: object
+      required: [targetType, targetId, favorited, followerCount]
+      properties:
+        targetType:
+          $ref: "#/components/schemas/FavoriteTargetType"
+        targetId:
+          type: string
+          format: uuid
+        favorited:
+          type: boolean
+        followerCount:
+          type: integer
+          format: int64
+
+    FavoriteEntryDto:
+      type: object
+      required: [targetType, targetId, slug, title, createdAt]
+      properties:
+        targetType:
+          $ref: "#/components/schemas/FavoriteTargetType"
+        targetId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    FavoritesResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FavoriteEntryDto"

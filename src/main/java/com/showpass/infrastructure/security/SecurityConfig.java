@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -77,6 +78,16 @@ public class SecurityConfig {
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/reset-password",
                         "/api/v1/assets/**")
+                    .permitAll()
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/cities",
+                        "/api/v1/home",
+                        "/api/v1/events",
+                        "/api/v1/events/**",
+                        "/api/v1/attractions/**",
+                        "/api/v1/venues/**",
+                        "/api/v1/search/**")
                     .permitAll()
                     .requestMatchers("/api/v1/organizer/**")
                     .hasAnyRole("ORGANIZER", "ADMIN")

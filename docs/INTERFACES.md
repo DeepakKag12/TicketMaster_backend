@@ -18,12 +18,14 @@ Every domain/application port is small and focused (Interface Segregation Princi
 | `AuthUserStore` | `com.showpass.domain.port` | User & profile persistence port | `JpaUserStoreAdapter` |
 | `RefreshTokenStore` | `com.showpass.domain.port` | Rotating refresh token family persistence | `JpaRefreshTokenStoreAdapter` |
 | `AuthTokenStore` | `com.showpass.domain.port` | Password reset & OAuth account persistence | `JpaAuthTokenStoreAdapter` |
+| `CatalogReadPort` | `com.showpass.domain.port` | Read-only catalog & detail page queries | `JdbcCatalogReadAdapter` |
+| `SearchEngine` | `com.showpass.domain.port` | Full-text + trigram typo-tolerant search | `PostgresFtsSearchEngine` |
+| `FeedSectionProvider` | `com.showpass.domain.port` | Ordered home feed shelf strategies | `RecommendedFeedProvider`, `TrendingFeedProvider`, `ThisWeekendFeedProvider`, category beans |
+| `FavoriteStore` | `com.showpass.domain.port` | Polymorphic event/artist/venue favorites | `JdbcFavoriteStoreAdapter` |
 
-## Planned Ports Across Phases 1C–5
+## Planned Ports Across Phases 2–5
 | Port | Phase | Responsibility | Planned Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `SearchEngine` | Phase 1C | Full-text & typo-tolerant catalog search | `PostgresFtsSearchEngine` |
-| `FeedSectionProvider` | Phase 1C | Extensible home feed shelf strategies | `RecommendedFeedProvider`, `TrendingFeedProvider`, `WeekendFeedProvider`, `CategoryFeedProvider` |
 | `SeatLockManager` | Phase 2 | Fast-layer distributed hold tracking | `RedisSeatLockManager` (with PG source of truth) |
 | `SeatInventory` | Phase 2 | Transactional DB seat/GA state transitions | `PostgresSeatInventoryAdapter` |
 | `RealtimePublisher` | Phase 2 | Broadcast seat & queue updates | `RedisStompRealtimePublisher` |
