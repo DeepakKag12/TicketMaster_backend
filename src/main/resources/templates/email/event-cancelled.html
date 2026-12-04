@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5;">
+  <h2 style="color: #dc2626;">Event Cancelled — Full Refund Issued</h2>
+  <p><strong th:text="${eventTitle}">Event</strong> has been cancelled by the organizer.</p>
+  <p>Order <strong th:text="${orderNumber}">SP-12345</strong> has been automatically refunded (<strong th:text="${refundFormatted}">₹0</strong>) including all fees.</p>
+</body>
+</html>

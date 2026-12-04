@@ -121,4 +121,21 @@ erDiagram
         bigint discount_minor
         timestamptz redeemed_at
     }
+
+    PAYMENT_WEBHOOK_EVENTS {
+        uuid id PK
+        string provider_event_id UK
+        string event_type
+        timestamptz processed_at
+    }
+
+    PAYMENTS {
+        uuid id PK
+        uuid order_id FK
+        string provider
+        string provider_intent_id UK
+        bigint amount_minor
+        bigint refunded_amount_minor
+        string status
+    }
 ```

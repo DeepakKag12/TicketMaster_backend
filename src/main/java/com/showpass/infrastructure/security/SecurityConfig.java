@@ -78,6 +78,7 @@ public class SecurityConfig {
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/reset-password",
                         "/api/v1/assets/**",
+                        "/api/v1/webhooks/payments",
                         "/ws/**")
                     .permitAll()
                     .requestMatchers(
@@ -89,6 +90,7 @@ public class SecurityConfig {
                         "/api/v1/attractions/**",
                         "/api/v1/venues/**",
                         "/api/v1/search/**",
+                        "/api/v1/resale/listings",
                         "/api/v1/showtimes/*/seat-map",
                         "/api/v1/showtimes/*/availability")
                     .permitAll()

@@ -48,12 +48,20 @@ Every domain/application port is small and focused (Interface Segregation Princi
 | `PromoCodePort` | `com.showpass.domain.port` | Promo code lookup & user redemption counts | `JdbcPromoCodeAdapter` |
 | `DiscountStrategy` | `com.showpass.domain.port` | Percentage (capped) & flat promo discount calculation | `PercentageDiscountStrategy`, `FlatAmountDiscountStrategy` |
 
-## Planned Ports Across Phases 4–5
+## Implemented in Phase 4
+| Port | Package | Responsibility | Active Implementation(s) |
+| :--- | :--- | :--- | :--- |
+| `OrderStore` | `com.showpass.domain.port` | Order, order item, and payment persistence | `JdbcOrderStoreAdapter` |
+| `PaymentGateway` | `com.showpass.domain.port` | Intent creation, confirmation, refund, webhook verification | `MockPaymentGateway`, `StripePaymentGateway` |
+| `NotificationOutboxPort` | `com.showpass.domain.port` | Transactional notification outbox append, claim, retry/DLQ | `JdbcNotificationOutboxAdapter` |
+| `EmailSender` | `com.showpass.domain.port` | HTML email delivery | `SmtpEmailSender`, `ConsoleEmailSender` |
+| `TicketStore` | `com.showpass.domain.port` | Digital ticket issuance, ownership, transfer & resale updates | `JdbcTicketStoreAdapter` |
+| `TicketQrSigner` | `com.showpass.domain.port` | 15s rotating HMAC-SHA256 QR payload sign/verify | `HmacTotpQrSigner` |
+| `TicketRenderer` | `com.showpass.domain.port` | OpenPDF downloadable pass generator | `OpenPdfTicketRenderer` |
+| `RefundPolicy` | `com.showpass.domain.port` | Event status & cutoff-based refund eligibility calculator | `StandardRefundPolicy` |
+
+## Planned Ports in Phase 5
 | Port | Phase | Responsibility | Planned Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `PaymentGateway` | Phase 4 | Intent creation, capture, webhook verify | `MockPaymentGateway`, `StripePaymentGateway` |
-| `TicketIssuer` | Phase 4 | Issue digital ticket rows & PDF passes | `ShowPassTicketIssuer` |
-| `TicketQrSigner` | Phase 4 | Rotating HMAC QR payload sign/verify | `HmacTotpQrSigner` |
-| `RefundPolicy` | Phase 4 | Refund eligibility & fee rules | `StandardRefundPolicy` |
 | `ImageStorage` | Phase 5 | Event poster & banner storage | `LocalImageStorage`, `CloudinaryImageStorage` |
 | `AuditLogger` | Phase 1B / 5 | Append-only security & admin audit trail | `PostgresAuditLogger` |

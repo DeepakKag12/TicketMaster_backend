@@ -922,30 +922,329 @@ paths:
   /orders:
     post:
       tags: [Orders]
-      summary: Create checkout order from active hold (Phase 4)
+      summary: Create checkout order and payment intent from active hold
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
       responses:
         "201":
           description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+    get:
+      tags: [Orders]
+      summary: List orders owned by the caller
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderSummaryResponse"
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: Get full order receipt and issued tickets
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+  /orders/{orderId}/pay:
+    post:
+      tags: [Orders]
+      summary: Confirm mock or client-side payment for a pending order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayOrderRequest"
+      responses:
+        "200":
+          description: Updated order after payment attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "402":
+          $ref: "#/components/responses/ProblemResponse"
+  /orders/{orderId}/refund:
+    post:
+      tags: [Orders]
+      summary: Request policy-evaluated refund for a confirmed order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Refunded order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "422":
+          $ref: "#/components/responses/ProblemResponse"
+  /webhooks/payments:
+    post:
+      tags: [Orders]
+      summary: Payment gateway webhook endpoint (Stripe / Mock)
+      responses:
+        "200":
+          description: Webhook processed
   /tickets:
     get:
       tags: [Tickets]
-      summary: List user wallet tickets (Phase 4)
+      summary: List user wallet tickets
       security:
         - bearerAuth: []
       responses:
         "200":
           description: Tickets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TicketResponse"
+  /tickets/{ticketId}/qr:
+    get:
+      tags: [Tickets]
+      summary: Generate short-lived rotating SafeTix-style QR payload
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Rotating QR token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketQrResponse"
+  /tickets/{ticketId}/pdf:
+    get:
+      tags: [Tickets]
+      summary: Download PDF ticket pass
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: PDF pass binary
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /tickets/{ticketId}/transfer:
+    post:
+      tags: [Tickets]
+      summary: Initiate verified ticket transfer to recipient email
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitiateTransferRequest"
+      responses:
+        "201":
+          description: Transfer invite created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketTransferResponse"
+  /transfers/{transferToken}/accept:
+    post:
+      tags: [Tickets]
+      summary: Accept a pending ticket transfer
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: transferToken
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transferred ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketResponse"
+  /transfers/{transferId}:
+    delete:
+      tags: [Tickets]
+      summary: Cancel a pending outgoing ticket transfer
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: transferId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Transfer cancelled
   /resale/listings:
     get:
       tags: [Resale]
-      summary: Browse verified fan resale listings (Phase 4)
+      summary: Browse active verified fan resale listings
+      parameters:
+        - in: query
+          name: eventId
+          required: false
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Resale listings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResaleListingResponse"
+    post:
+      tags: [Resale]
+      summary: List an active ticket for capped fan-to-fan resale
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateResaleListingRequest"
+      responses:
+        "201":
+          description: Resale listing created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResaleListingResponse"
+  /resale/listings/{listingId}:
+    delete:
+      tags: [Resale]
+      summary: Delist an active resale listing
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: listingId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Listing cancelled
+  /resale/listings/{listingId}/purchase:
+    post:
+      tags: [Resale]
+      summary: Atomically purchase a resale ticket listing
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - in: path
+          name: listingId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Purchased ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketResponse"
+  /organizer/events/{eventId}/status:
+    patch:
+      tags: [Organizer]
+      summary: Transition event status (ON_SALE, POSTPONED, RESCHEDULED, CANCELLED)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEventStatusRequest"
+      responses:
+        "204":
+          description: Event status updated and cancellation refund job enqueued if applicable
   /organizer/events:
     post:
       tags: [Organizer]
@@ -2234,3 +2533,349 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PriceQuoteLineDto"
+
+    OrderStatus:
+      type: string
+      enum: [CREATED, PAYMENT_PENDING, CONFIRMED, FAILED, CANCELLED, REFUNDED, PARTIALLY_REFUNDED]
+
+    TicketStatus:
+      type: string
+      enum: [ACTIVE, USED, TRANSFER_PENDING, TRANSFERRED, RESALE_LISTED, CANCELLED, REFUNDED]
+
+    CreateOrderRequest:
+      type: object
+      required: [holdToken, contactEmail, contactPhone, acceptTerms]
+      properties:
+        holdToken:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        contactPhone:
+          type: string
+        acceptTerms:
+          type: boolean
+
+    PayOrderRequest:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          default: MOCK_CARD
+        simulatedOutcome:
+          type: string
+          enum: [SUCCEEDED, FAILED]
+          default: SUCCEEDED
+
+    OrderItemDto:
+      type: object
+      required: [id, sectionName, quantity, unitPriceMinorUnits, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sectionName:
+          type: string
+        rowLabel:
+          type: string
+          nullable: true
+        seatNumber:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        unitPriceMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+
+    OrderSummaryResponse:
+      type: object
+      required:
+        [id, orderNumber, status, currency, grandTotalMinorUnits, eventTitle, venueName, showtimeStart, itemCount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        currency:
+          type: string
+        grandTotalMinorUnits:
+          type: integer
+          format: int64
+        eventTitle:
+          type: string
+        venueName:
+          type: string
+        showtimeStart:
+          type: string
+          format: date-time
+        itemCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    OrderResponse:
+      type: object
+      required:
+        [id, orderNumber, status, showtimeId, eventId, eventTitle, venueName, showtimeStart, currency, baseSubtotalMinorUnits, dynamicAdjustmentMinorUnits, feesMinorUnits, taxMinorUnits, discountMinorUnits, grandTotalMinorUnits, contactEmail, contactPhone, paymentStatus, createdAt, items, tickets]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        showtimeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventTitle:
+          type: string
+        venueName:
+          type: string
+        showtimeStart:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        baseSubtotalMinorUnits:
+          type: integer
+          format: int64
+        dynamicAdjustmentMinorUnits:
+          type: integer
+          format: int64
+        feesMinorUnits:
+          type: integer
+          format: int64
+        taxMinorUnits:
+          type: integer
+          format: int64
+        discountMinorUnits:
+          type: integer
+          format: int64
+        promoCode:
+          type: string
+          nullable: true
+        grandTotalMinorUnits:
+          type: integer
+          format: int64
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        paymentIntentId:
+          type: string
+          nullable: true
+        paymentClientSecret:
+          type: string
+          nullable: true
+        paymentStatus:
+          type: string
+        refundedAmountMinorUnits:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemDto"
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketResponse"
+
+    TicketResponse:
+      type: object
+      required:
+        [id, orderId, ticketCode, status, showtimeId, eventId, eventTitle, eventSlug, eventStatus, venueName, cityName, showtimeStart, sectionName, quantity, faceValueMinorUnits, currency, isUpcoming]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        ticketCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+        showtimeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventTitle:
+          type: string
+        eventSlug:
+          type: string
+        eventStatus:
+          type: string
+        venueName:
+          type: string
+        cityName:
+          type: string
+        showtimeStart:
+          type: string
+          format: date-time
+        sectionName:
+          type: string
+        rowLabel:
+          type: string
+          nullable: true
+        seatNumber:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        faceValueMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        isUpcoming:
+          type: boolean
+        pendingTransferId:
+          type: string
+          format: uuid
+          nullable: true
+        pendingTransferToken:
+          type: string
+          nullable: true
+        activeResaleListingId:
+          type: string
+          format: uuid
+          nullable: true
+
+    TicketQrResponse:
+      type: object
+      required: [ticketId, ticketCode, qrPayload, window, expiresAt, ttlSeconds]
+      properties:
+        ticketId:
+          type: string
+          format: uuid
+        ticketCode:
+          type: string
+        qrPayload:
+          type: string
+        window:
+          type: integer
+          format: int64
+        expiresAt:
+          type: string
+          format: date-time
+        ttlSeconds:
+          type: integer
+          format: int64
+
+    InitiateTransferRequest:
+      type: object
+      required: [recipientEmail]
+      properties:
+        recipientEmail:
+          type: string
+          format: email
+
+    TicketTransferResponse:
+      type: object
+      required: [id, ticketId, toEmail, transferToken, status, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticketId:
+          type: string
+          format: uuid
+        toEmail:
+          type: string
+        transferToken:
+          type: string
+        status:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+
+    CreateResaleListingRequest:
+      type: object
+      required: [ticketId, askingPriceMinorUnits]
+      properties:
+        ticketId:
+          type: string
+          format: uuid
+        askingPriceMinorUnits:
+          type: integer
+          format: int64
+          minimum: 10000
+
+    ResaleListingResponse:
+      type: object
+      required:
+        [id, ticketId, eventId, eventTitle, venueName, showtimeStart, sectionName, originalFaceValueMinorUnits, askingPriceMinorUnits, platformFeeMinorUnits, buyerTotalMinorUnits, currency, status, sellerName, isMine]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticketId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventTitle:
+          type: string
+        venueName:
+          type: string
+        showtimeStart:
+          type: string
+          format: date-time
+        sectionName:
+          type: string
+        rowLabel:
+          type: string
+          nullable: true
+        seatNumber:
+          type: string
+          nullable: true
+        originalFaceValueMinorUnits:
+          type: integer
+          format: int64
+        askingPriceMinorUnits:
+          type: integer
+          format: int64
+        platformFeeMinorUnits:
+          type: integer
+          format: int64
+        buyerTotalMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+        sellerName:
+          type: string
+        isMine:
+          type: boolean
+
+    UpdateEventStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ON_SALE, POSTPONED, RESCHEDULED, CANCELLED]
+        reason:
+          type: string
+          nullable: true

@@ -57,4 +57,10 @@ public interface SeatInventory {
 
   /** Counts total active held + booked tickets owned by a user for an event. */
   int countUserTicketsForEvent(UUID userId, UUID eventId, Instant now);
+
+  void markSeatsBooked(UUID showtimeId, List<UUID> showSeatIds);
+
+  void releaseBookedSeats(UUID showtimeId, List<UUID> showSeatIds);
+
+  void updateEventAndShowtimesStatus(UUID eventId, String eventStatus, String showtimeStatus);
 }

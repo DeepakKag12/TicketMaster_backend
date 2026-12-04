@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5;">
+  <h2 style="color: #16a34a;">Refund Processed</h2>
+  <p>A refund of <strong th:text="${refundFormatted}">₹0</strong> for order <strong th:text="${orderNumber}">SP-12345</strong> (<span th:text="${eventTitle}">Event</span>) has been initiated.</p>
+  <p th:text="${reason}">Refund processed per ShowPass policy.</p>
+</body>
+</html>

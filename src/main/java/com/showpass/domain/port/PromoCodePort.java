@@ -10,4 +10,6 @@ public interface PromoCodePort {
   Optional<PromoCodeRecord> findByNormalizedCode(String code);
 
   int countUserRedemptions(UUID promoCodeId, UUID userId);
+
+  void recordRedemption(String code, UUID userId, UUID orderId, long discountMinor);
 }

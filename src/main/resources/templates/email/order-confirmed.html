@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5;">
+  <h2 style="color: #4f46e5;">Your ShowPass Order is Confirmed!</h2>
+  <p>Order <strong th:text="${orderNumber}">SP-12345</strong> for <strong th:text="${eventTitle}">Event</strong> is confirmed.</p>
+  <p>Venue: <span th:text="${venueName}">Venue</span></p>
+  <p>Total Paid: <strong th:text="${totalFormatted}">₹0</strong></p>
+  <p>Open <strong>My Tickets</strong> in ShowPass to view your live 15-second rotating QR passes.</p>
+</body>
+</html>

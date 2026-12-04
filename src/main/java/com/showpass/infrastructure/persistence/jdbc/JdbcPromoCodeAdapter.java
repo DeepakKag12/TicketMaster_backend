@@ -77,4 +77,38 @@ public class JdbcPromoCodeAdapter implements PromoCodePort {
             Integer.class);
     return count == null ? 0 : count;
   }
+
+  @Override
+  public void recordRedemption(String code, UUID userId, UUID orderId, long discountMinor) {
+    if (code == null || code.isBlank()) {
+      return;
+    }
+    findByNormalizedCode(code)
+        .ifPresent(
+            promo -> {
+              jdbc.update(
+                  """
+                  UPDATE promo_codes
+                  SET used_count = used_count + 1
+                  WHERE id = :id AND (max_total_uses IS NULL OR used_count < max_total_uses)
+                  """,
+                  Map.of("id", promo.id()));
+              jdbc.update(
+                  """
+                  INSERT INTO promo_redemptions (id, promo_code_id, user_id, order_id, discount_minor)
+                  VALUES (:id, :promoId, :userId, :orderId, :discount)
+                  """,
+                  Map.of(
+                      "id",
+                      UUID.randomUUID(),
+                      "promoId",
+                      promo.id(),
+                      "userId",
+                      userId,
+                      "orderId",
+                      orderId,
+                      "discount",
+                      discountMinor));
+            });
+  }
 }

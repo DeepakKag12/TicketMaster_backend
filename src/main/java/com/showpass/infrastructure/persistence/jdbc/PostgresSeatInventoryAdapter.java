@@ -408,20 +408,80 @@ public class PostgresSeatInventoryAdapter implements SeatInventory {
 
   @Override
   public int countUserTicketsForEvent(UUID userId, UUID eventId, Instant now) {
-    Integer heldCount =
+    Integer totalCount =
         jdbc.queryForObject(
             """
-            SELECT COALESCE(SUM(hi.quantity), 0)
-            FROM hold_items hi
-            JOIN seat_holds sh ON sh.id = hi.hold_id
-            JOIN showtimes st ON st.id = sh.showtime_id
-            WHERE sh.user_id = :userId
-              AND st.event_id = :eventId
-              AND sh.status = 'ACTIVE'
-              AND sh.expires_at > :now
+            SELECT (
+                SELECT COALESCE(SUM(hi.quantity), 0)
+                FROM hold_items hi
+                JOIN seat_holds sh ON sh.id = hi.hold_id
+                JOIN showtimes st ON st.id = sh.showtime_id
+                WHERE sh.user_id = :userId
+                  AND st.event_id = :eventId
+                  AND sh.status = 'ACTIVE'
+                  AND sh.expires_at > :now
+            ) + (
+                SELECT COALESCE(SUM(t.quantity), 0)
+                FROM tickets t
+                JOIN showtimes st ON st.id = t.showtime_id
+                WHERE t.owner_user_id = :userId
+                  AND st.event_id = :eventId
+                  AND t.status IN ('ACTIVE', 'USED', 'TRANSFER_PENDING', 'RESALE_LISTED')
+            ) AS total_tickets
             """,
             Map.of("userId", userId, "eventId", eventId, "now", Timestamp.from(now)),
             Integer.class);
-    return heldCount == null ? 0 : heldCount;
+    return totalCount == null ? 0 : totalCount;
+  }
+
+  @Override
+  public void markSeatsBooked(UUID showtimeId, List<UUID> showSeatIds) {
+    if (showSeatIds == null || showSeatIds.isEmpty()) {
+      return;
+    }
+    jdbc.update(
+        """
+        UPDATE show_seats
+        SET status = 'BOOKED',
+            locked_by_user_id = NULL,
+            locked_until = NULL,
+            version = version + 1
+        WHERE showtime_id = :showtimeId
+          AND id IN (:showSeatIds)
+        """,
+        new MapSqlParameterSource()
+            .addValue("showtimeId", showtimeId)
+            .addValue("showSeatIds", showSeatIds));
+  }
+
+  @Override
+  public void releaseBookedSeats(UUID showtimeId, List<UUID> showSeatIds) {
+    if (showSeatIds == null || showSeatIds.isEmpty()) {
+      return;
+    }
+    jdbc.update(
+        """
+        UPDATE show_seats
+        SET status = 'AVAILABLE',
+            locked_by_user_id = NULL,
+            locked_until = NULL,
+            version = version + 1
+        WHERE showtime_id = :showtimeId
+          AND id IN (:showSeatIds)
+        """,
+        new MapSqlParameterSource()
+            .addValue("showtimeId", showtimeId)
+            .addValue("showSeatIds", showSeatIds));
+  }
+
+  @Override
+  public void updateEventAndShowtimesStatus(
+      UUID eventId, String eventStatus, String showtimeStatus) {
+    jdbc.update(
+        "UPDATE events SET status = :eventStatus, updated_at = NOW() WHERE id = :eventId",
+        Map.of("eventId", eventId, "eventStatus", eventStatus));
+    jdbc.update(
+        "UPDATE showtimes SET status = :showtimeStatus WHERE event_id = :eventId",
+        Map.of("eventId", eventId, "showtimeStatus", showtimeStatus));
   }
 }

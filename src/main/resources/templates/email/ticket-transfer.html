@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5;">
+  <h2 style="color: #4f46e5;">You've Received a ShowPass Ticket Transfer!</h2>
+  <p><strong th:text="${eventTitle}">Event</strong> — <span th:text="${seatLabel}">Seat</span></p>
+  <p>Accept your ticket using transfer token <strong th:text="${transferToken}">tok</strong> or open: <a th:href="${acceptUrl}" th:text="${acceptUrl}">Accept Ticket</a></p>
+</body>
+</html>
