@@ -138,4 +138,58 @@ erDiagram
         bigint refunded_amount_minor
         string status
     }
+
+    ORGANIZER_PROFILES {
+        uuid user_id PK
+        string display_name
+        string support_email
+        string gstin
+        string verification_status
+    }
+
+    PRESALE_STAGES {
+        uuid id PK
+        uuid event_id FK
+        string name
+        string stage_type
+        timestamptz starts_at
+        timestamptz ends_at
+        int ticket_limit_override
+    }
+
+    PRESALE_CODES {
+        uuid id PK
+        uuid stage_id FK
+        string code UK
+        int max_uses
+        int uses_count
+        int per_user_limit
+    }
+
+    PRESALE_REDEMPTIONS {
+        uuid id PK
+        uuid code_id FK
+        uuid user_id FK
+        string hold_token
+        int tickets_count
+    }
+
+    EVENT_STAFF {
+        uuid id PK
+        uuid event_id FK
+        uuid user_id FK
+        string staff_role
+        uuid assigned_by FK
+    }
+
+    CHECK_IN_LOGS {
+        uuid id PK
+        uuid event_id FK
+        uuid showtime_id FK
+        uuid ticket_id FK
+        uuid scanned_by FK
+        string result_status
+        string client_scan_id UK
+        timestamptz scanned_at
+    }
 ```

@@ -1404,7 +1404,7 @@ components:
 
     UserRole:
       type: string
-      enum: [USER, ORGANIZER, ADMIN]
+      enum: [USER, ORGANIZER, SCANNER, ADMIN]
 
     RegisterRequest:
       type: object

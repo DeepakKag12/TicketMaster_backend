@@ -25,6 +25,7 @@ import com.showpass.domain.model.ShowtimeStatus;
 import com.showpass.domain.port.Authorizer;
 import com.showpass.domain.port.Clock;
 import com.showpass.domain.port.IdempotencyStore;
+import com.showpass.domain.port.PresaleStore;
 import com.showpass.domain.port.RealtimeOutboxWriter;
 import com.showpass.domain.port.SeatHoldStore;
 import com.showpass.domain.port.SeatInventory;
@@ -55,7 +56,37 @@ public class AcquireHoldUseCase {
       boolean allowSplit,
       String queueAdmissionToken,
       String deviceFingerprint,
-      String promoCode) {}
+      String promoCode,
+      String presaleCode) {
+    public AcquireHoldInput(
+        UUID showtimeId,
+        String idempotencyKey,
+        SeatSelectionMode mode,
+        List<UUID> seatIds,
+        UUID sectionId,
+        Integer quantity,
+        String tierType,
+        boolean accessibleOnly,
+        boolean allowSplit,
+        String queueAdmissionToken,
+        String deviceFingerprint,
+        String promoCode) {
+      this(
+          showtimeId,
+          idempotencyKey,
+          mode,
+          seatIds,
+          sectionId,
+          quantity,
+          tierType,
+          accessibleOnly,
+          allowSplit,
+          queueAdmissionToken,
+          deviceFingerprint,
+          promoCode,
+          null);
+    }
+  }
 
   private final Authorizer authorizer;
   private final Clock clock;
@@ -68,6 +99,7 @@ public class AcquireHoldUseCase {
   private final IdempotencyStore idempotencyStore;
   private final WaitingRoomService waitingRoomService;
   private final QuotePriceUseCase quotePriceUseCase;
+  private final PresaleStore presaleStore;
   private final ObjectMapper objectMapper;
 
   public AcquireHoldUseCase(
@@ -82,6 +114,7 @@ public class AcquireHoldUseCase {
       IdempotencyStore idempotencyStore,
       WaitingRoomService waitingRoomService,
       QuotePriceUseCase quotePriceUseCase,
+      PresaleStore presaleStore,
       ObjectMapper objectMapper) {
     this.authorizer = authorizer;
     this.clock = clock;
@@ -94,6 +127,7 @@ public class AcquireHoldUseCase {
     this.idempotencyStore = idempotencyStore;
     this.waitingRoomService = waitingRoomService;
     this.quotePriceUseCase = quotePriceUseCase;
+    this.presaleStore = presaleStore;
     this.objectMapper = objectMapper;
   }
 
@@ -147,7 +181,15 @@ public class AcquireHoldUseCase {
             prior -> releaseCoordinator.transitionAndRelease(prior, HoldStatus.RELEASED, now));
 
     int requestedCount = resolveRequestedQuantity(input);
+    String holdToken = "hld_" + UUID.randomUUID().toString().replace("-", "");
+    var presaleLimit =
+        presaleStore.enforceSaleWindowAndRedeemIfPresale(
+            policy.eventId(), userId, input.presaleCode(), holdToken, requestedCount);
+
     int perOrderLimit = Math.min(settings.maxSeatsPerOrder(), policy.ticketLimitPerOrder());
+    if (presaleLimit.ticketLimitOverride() != null) {
+      perOrderLimit = Math.min(perOrderLimit, presaleLimit.ticketLimitOverride());
+    }
     if (requestedCount < 1 || requestedCount > perOrderLimit) {
       throw new DomainException(
           ErrorCode.TICKET_LIMIT_EXCEEDED,
@@ -163,7 +205,6 @@ public class AcquireHoldUseCase {
               + " tickets per account reached for this event.");
     }
 
-    String holdToken = "hld_" + UUID.randomUUID().toString().replace("-", "");
     Instant expiresAt = now.plusSeconds(settings.seatLockTtlSeconds());
 
     SeatSelectionCommand command =

@@ -94,6 +94,8 @@ public class SecurityConfig {
                         "/api/v1/showtimes/*/seat-map",
                         "/api/v1/showtimes/*/availability")
                     .permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/events/*/presale/validate")
+                    .permitAll()
                     .requestMatchers("/api/v1/organizer/**")
                     .hasAnyRole("ORGANIZER", "ADMIN")
                     .requestMatchers("/api/v1/admin/**")

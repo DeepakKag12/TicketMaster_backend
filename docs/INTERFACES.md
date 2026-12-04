@@ -60,8 +60,12 @@ Every domain/application port is small and focused (Interface Segregation Princi
 | `TicketRenderer` | `com.showpass.domain.port` | OpenPDF downloadable pass generator | `OpenPdfTicketRenderer` |
 | `RefundPolicy` | `com.showpass.domain.port` | Event status & cutoff-based refund eligibility calculator | `StandardRefundPolicy` |
 
-## Planned Ports in Phase 5
-| Port | Phase | Responsibility | Planned Implementation(s) |
+## Phase 5 Ports (Organizer, Presale, Gate Scanner & Audit)
+| Port | Package | Responsibility | Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `ImageStorage` | Phase 5 | Event poster & banner storage | `LocalImageStorage`, `CloudinaryImageStorage` |
-| `AuditLogger` | Phase 1B / 5 | Append-only security & admin audit trail | `PostgresAuditLogger` |
+| `ImageStorage` | `com.showpass.domain.port` | Event poster & banner storage | `LocalImageStorageAdapter` |
+| `OrganizerStore` | `com.showpass.domain.port` | Organizer profiles, venues, events, showtimes, analytics, CSV export | `JdbcOrganizerStoreAdapter` |
+| `PresaleStore` | `com.showpass.domain.port` | Presale stages, codes, redemptions, and on-sale status queries | `JdbcPresaleStoreAdapter` |
+| `GateStore` | `com.showpass.domain.port` | Event staff assignments, atomic ticket check-in, offline manifest & sync | `JdbcGateStoreAdapter` |
+| `AdminStore` | `com.showpass.domain.port` | Organizer moderation, event suspension, platform stats & audit log queries | `JdbcAdminStoreAdapter` |
+| `AuditLogger` | `com.showpass.domain.port` | Append-only security & admin audit trail | `JpaAuditLogger` |

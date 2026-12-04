@@ -142,7 +142,15 @@ public class CatalogSeeder implements ApplicationRunner {
     UUID organizerId =
         insertDemoUser(
             "organizer@showpass.dev", "Priya Nair Events", Role.ORGANIZER, mumbaiId, encoded);
+    insertDemoUser("scanner@showpass.dev", "Rohan Gate Staff", Role.SCANNER, mumbaiId, encoded);
     insertDemoUser("admin@showpass.dev", "ShowPass Platform Admin", Role.ADMIN, mumbaiId, encoded);
+    jdbc.update(
+        """
+        INSERT INTO organizer_profiles (user_id, display_name, support_email, gstin, verification_status)
+        VALUES (?, 'Priya Nair Events', 'priya@showpass.dev', '27AABCP1234F1Z5', 'APPROVED')
+        ON CONFLICT (user_id) DO NOTHING
+        """,
+        organizerId);
     return organizerId;
   }
 

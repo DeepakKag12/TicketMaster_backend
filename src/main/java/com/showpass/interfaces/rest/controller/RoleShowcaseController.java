@@ -33,16 +33,4 @@ public class RoleShowcaseController {
         new RoleAreaSummaryResponse(
             summary.area(), summary.role(), summary.message(), summary.managedEventCount()));
   }
-
-  @GetMapping("/admin/overview")
-  @PreAuthorize("hasRole('ADMIN')")
-  @Operation(
-      summary = "Platform admin overview",
-      tags = {"Admin"})
-  public ResponseEntity<RoleAreaSummaryResponse> adminOverview() {
-    var summary = roleSummaryUseCase.getAdminOverview(0L);
-    return ResponseEntity.ok(
-        new RoleAreaSummaryResponse(
-            summary.area(), summary.role(), summary.message(), summary.managedEventCount()));
-  }
 }

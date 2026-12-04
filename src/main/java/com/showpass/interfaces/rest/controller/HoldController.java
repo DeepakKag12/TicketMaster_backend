@@ -42,7 +42,8 @@ public class HoldController {
       String tierType,
       boolean accessibleOnly,
       boolean allowSplit,
-      String promoCode) {}
+      String promoCode,
+      String presaleCode) {}
 
   public record ApplyPromoRequest(@NotBlank String promoCode) {}
 
@@ -90,7 +91,8 @@ public class HoldController {
                 request.allowSplit(),
                 queueAdmissionToken,
                 deviceFingerprint,
-                request.promoCode()));
+                request.promoCode(),
+                request.presaleCode()));
     return ResponseEntity.status(HttpStatus.CREATED).body(hold);
   }
 
