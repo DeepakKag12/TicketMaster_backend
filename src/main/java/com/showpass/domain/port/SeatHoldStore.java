@@ -1,5 +1,6 @@
 package com.showpass.domain.port;
 
+import com.showpass.domain.model.PricingModels.PriceQuote;
 import com.showpass.domain.model.SeatHoldModels.ExpiredHoldCandidate;
 import com.showpass.domain.model.SeatHoldModels.HeldItemView;
 import com.showpass.domain.model.SeatHoldModels.HoldStatus;
@@ -18,7 +19,11 @@ public interface SeatHoldStore {
       UUID showtimeId,
       boolean splitWarning,
       Instant expiresAt,
+      String deviceFingerprint,
+      PriceQuote priceQuote,
       List<HeldItemView> items);
+
+  void updateHoldQuote(UUID holdId, PriceQuote priceQuote);
 
   Optional<StoredHoldRecord> findByToken(String holdToken);
 

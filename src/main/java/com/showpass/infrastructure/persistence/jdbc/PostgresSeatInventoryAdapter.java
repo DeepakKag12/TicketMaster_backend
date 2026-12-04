@@ -40,7 +40,8 @@ public class PostgresSeatInventoryAdapter implements SeatInventory {
                    e.id AS event_id,
                    st.status AS showtime_status,
                    e.status AS event_status,
-                   e.ticket_limit_per_order
+                   e.ticket_limit_per_order,
+                   e.is_high_demand
             FROM showtimes st
             JOIN events e ON e.id = st.event_id
             WHERE st.id = :showtimeId
@@ -53,8 +54,24 @@ public class PostgresSeatInventoryAdapter implements SeatInventory {
                     ShowtimeStatus.valueOf(rs.getString("showtime_status")),
                     EventStatus.valueOf(rs.getString("event_status")),
                     rs.getInt("ticket_limit_per_order"),
-                    "INR"));
+                    "INR",
+                    rs.getBoolean("is_high_demand")));
     return rows.stream().findFirst();
+  }
+
+  @Override
+  public ShowtimeCapacitySummary findShowtimeCapacity(UUID showtimeId) {
+    return jdbc.queryForObject(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM show_seats WHERE showtime_id = :showtimeId)
+            + COALESCE((SELECT SUM(capacity) FROM showtime_ga_inventory WHERE showtime_id = :showtimeId), 0) AS total_cap,
+            (SELECT COUNT(*) FROM show_seats WHERE showtime_id = :showtimeId AND status = 'AVAILABLE')
+            + COALESCE((SELECT SUM(GREATEST(capacity - sold_or_held, 0)) FROM showtime_ga_inventory WHERE showtime_id = :showtimeId), 0) AS remaining_cap
+        """,
+        Map.of("showtimeId", showtimeId),
+        (rs, rowNum) ->
+            new ShowtimeCapacitySummary(rs.getInt("total_cap"), rs.getInt("remaining_cap")));
   }
 
   @Override

@@ -85,6 +85,7 @@ public class CatalogSeeder implements ApplicationRunner {
           List<SeededVenue> venues = seedVenues(cities);
           List<UUID> attractionIds = seedAttractions();
           seedEventsAndShowtimes(organizerId, venues, attractionIds);
+          seedPromoCodes();
         });
     cacheInvalidatorProvider.ifAvailable(CatalogCacheInvalidator::evictAllCatalogCaches);
     log.info("ShowPass catalog seeding complete.");
@@ -143,6 +144,90 @@ public class CatalogSeeder implements ApplicationRunner {
             "organizer@showpass.dev", "Priya Nair Events", Role.ORGANIZER, mumbaiId, encoded);
     insertDemoUser("admin@showpass.dev", "ShowPass Platform Admin", Role.ADMIN, mumbaiId, encoded);
     return organizerId;
+  }
+
+  private void seedPromoCodes() {
+    Instant now = Instant.now();
+    Instant future = now.plus(365, ChronoUnit.DAYS);
+    Instant pastStart = now.minus(60, ChronoUnit.DAYS);
+    Instant pastEnd = now.minus(1, ChronoUnit.DAYS);
+
+    upsertPromo(
+        "WELCOME10",
+        "10% off up to ₹500 on orders ₹1,000+",
+        "PERCENT",
+        1000L,
+        50000L,
+        100000L,
+        null,
+        2,
+        pastStart,
+        future);
+    upsertPromo(
+        "EARLYBIRD",
+        "Flat ₹300 off on orders ₹1,500+",
+        "FLAT",
+        30000L,
+        null,
+        150000L,
+        500,
+        2,
+        pastStart,
+        future);
+    upsertPromo(
+        "SHOWPASS500",
+        "Flat ₹500 off on orders ₹3,000+",
+        "FLAT",
+        50000L,
+        null,
+        300000L,
+        200,
+        1,
+        pastStart,
+        future);
+    upsertPromo(
+        "EXPIRED20",
+        "Expired 20% off promo",
+        "PERCENT",
+        2000L,
+        50000L,
+        100000L,
+        100,
+        1,
+        pastStart,
+        pastEnd);
+  }
+
+  private void upsertPromo(
+      String code,
+      String description,
+      String discountType,
+      long discountValue,
+      Long maxDiscountMinor,
+      long minOrderMinor,
+      Integer maxTotalUses,
+      int maxUsesPerUser,
+      Instant validFrom,
+      Instant validUntil) {
+    jdbc.update(
+        """
+        INSERT INTO promo_codes (
+            id, code, description, discount_type, discount_value, max_discount_minor,
+            min_order_minor, max_total_uses, max_uses_per_user, valid_from, valid_until, active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+        ON CONFLICT (code) DO NOTHING
+        """,
+        stableId("promo:" + code),
+        code,
+        description,
+        discountType,
+        discountValue,
+        maxDiscountMinor,
+        minOrderMinor,
+        maxTotalUses,
+        maxUsesPerUser,
+        Timestamp.from(validFrom),
+        Timestamp.from(validUntil));
   }
 
   private UUID insertDemoUser(

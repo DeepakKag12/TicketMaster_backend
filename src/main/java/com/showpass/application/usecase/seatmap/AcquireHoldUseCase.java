@@ -3,9 +3,12 @@ package com.showpass.application.usecase.seatmap;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.showpass.application.service.SeatSelectionStrategyFactory;
+import com.showpass.application.usecase.demand.QuotePriceUseCase;
+import com.showpass.application.usecase.demand.WaitingRoomService;
 import com.showpass.domain.exception.DomainException;
 import com.showpass.domain.exception.ErrorCode;
 import com.showpass.domain.model.EventStatus;
+import com.showpass.domain.model.PricingModels.PriceQuote;
 import com.showpass.domain.model.SeatHoldModels.HeldItemView;
 import com.showpass.domain.model.SeatHoldModels.HoldAcquisitionPlan;
 import com.showpass.domain.model.SeatHoldModels.HoldStatus;
@@ -49,7 +52,10 @@ public class AcquireHoldUseCase {
       Integer quantity,
       String tierType,
       boolean accessibleOnly,
-      boolean allowSplit) {}
+      boolean allowSplit,
+      String queueAdmissionToken,
+      String deviceFingerprint,
+      String promoCode) {}
 
   private final Authorizer authorizer;
   private final Clock clock;
@@ -60,6 +66,8 @@ public class AcquireHoldUseCase {
   private final SeatSelectionStrategyFactory strategyFactory;
   private final RealtimeOutboxWriter outboxWriter;
   private final IdempotencyStore idempotencyStore;
+  private final WaitingRoomService waitingRoomService;
+  private final QuotePriceUseCase quotePriceUseCase;
   private final ObjectMapper objectMapper;
 
   public AcquireHoldUseCase(
@@ -72,6 +80,8 @@ public class AcquireHoldUseCase {
       SeatSelectionStrategyFactory strategyFactory,
       RealtimeOutboxWriter outboxWriter,
       IdempotencyStore idempotencyStore,
+      WaitingRoomService waitingRoomService,
+      QuotePriceUseCase quotePriceUseCase,
       ObjectMapper objectMapper) {
     this.authorizer = authorizer;
     this.clock = clock;
@@ -82,6 +92,8 @@ public class AcquireHoldUseCase {
     this.strategyFactory = strategyFactory;
     this.outboxWriter = outboxWriter;
     this.idempotencyStore = idempotencyStore;
+    this.waitingRoomService = waitingRoomService;
+    this.quotePriceUseCase = quotePriceUseCase;
     this.objectMapper = objectMapper;
   }
 
@@ -122,6 +134,8 @@ public class AcquireHoldUseCase {
       throw new DomainException(
           ErrorCode.SHOWTIME_NOT_ON_SALE, "This showtime is not currently open for ticket holds.");
     }
+
+    waitingRoomService.verifyAdmissionIfRequired(policy, userId, input.queueAdmissionToken());
 
     Instant now = clock.now();
 
@@ -170,15 +184,25 @@ public class AcquireHoldUseCase {
 
     HoldAcquisitionPlan plan = strategyFactory.get(input.mode()).selectAndLock(command);
 
+    long subtotal =
+        plan.items().stream().mapToLong(item -> item.unitPriceMinorUnits() * item.quantity()).sum();
+    int ticketCount = plan.items().stream().mapToInt(HeldItemView::quantity).sum();
+    PriceQuote priceQuote =
+        quotePriceUseCase.buildQuote(policy, userId, subtotal, ticketCount, input.promoCode());
+
     seatHoldStore.createHold(
-        holdToken, userId, input.showtimeId(), plan.splitWarning(), expiresAt, plan.items());
+        holdToken,
+        userId,
+        input.showtimeId(),
+        plan.splitWarning(),
+        expiresAt,
+        input.deviceFingerprint(),
+        priceQuote,
+        plan.items());
 
     long newVersion = seatInventory.incrementAvailabilityVersion(input.showtimeId());
     List<SeatDeltaItem> deltas = buildDeltas(plan);
     outboxWriter.append(input.showtimeId(), newVersion, plan.outboxType(), deltas);
-
-    long subtotal =
-        plan.items().stream().mapToLong(item -> item.unitPriceMinorUnits() * item.quantity()).sum();
 
     HoldView response =
         new HoldView(
@@ -191,6 +215,7 @@ public class AcquireHoldUseCase {
             plan.splitWarning(),
             subtotal,
             policy.currency(),
+            priceQuote,
             plan.items());
 
     idempotencyStore.save(scopedKey, userId, requestHash, 201, serializeHold(response));

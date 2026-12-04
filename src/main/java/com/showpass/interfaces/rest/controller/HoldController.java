@@ -2,14 +2,18 @@ package com.showpass.interfaces.rest.controller;
 
 import com.showpass.application.usecase.seatmap.AcquireHoldUseCase;
 import com.showpass.application.usecase.seatmap.AcquireHoldUseCase.AcquireHoldInput;
+import com.showpass.application.usecase.seatmap.ApplyHoldPromoUseCase;
 import com.showpass.application.usecase.seatmap.GetHoldUseCase;
 import com.showpass.application.usecase.seatmap.ReleaseHoldUseCase;
 import com.showpass.domain.model.SeatHoldModels.HoldView;
 import com.showpass.domain.model.SeatHoldModels.SeatSelectionMode;
+import com.showpass.infrastructure.ratelimit.RateLimit;
+import com.showpass.infrastructure.ratelimit.RateLimitKeyType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
@@ -37,26 +41,40 @@ public class HoldController {
       @Min(1) Integer quantity,
       String tierType,
       boolean accessibleOnly,
-      boolean allowSplit) {}
+      boolean allowSplit,
+      String promoCode) {}
+
+  public record ApplyPromoRequest(@NotBlank String promoCode) {}
 
   private final AcquireHoldUseCase acquireHoldUseCase;
   private final GetHoldUseCase getHoldUseCase;
   private final ReleaseHoldUseCase releaseHoldUseCase;
+  private final ApplyHoldPromoUseCase applyHoldPromoUseCase;
 
   public HoldController(
       AcquireHoldUseCase acquireHoldUseCase,
       GetHoldUseCase getHoldUseCase,
-      ReleaseHoldUseCase releaseHoldUseCase) {
+      ReleaseHoldUseCase releaseHoldUseCase,
+      ApplyHoldPromoUseCase applyHoldPromoUseCase) {
     this.acquireHoldUseCase = acquireHoldUseCase;
     this.getHoldUseCase = getHoldUseCase;
     this.releaseHoldUseCase = releaseHoldUseCase;
+    this.applyHoldPromoUseCase = applyHoldPromoUseCase;
   }
 
   @PostMapping("/showtimes/{showtimeId}/holds")
+  @RateLimit(
+      scope = "hold-acquire",
+      limit = 15,
+      windowSeconds = 60,
+      by = RateLimitKeyType.USER_OR_IP)
   @Operation(summary = "Acquire an atomic TTL hold for manual, best-available, or GA selection")
   public ResponseEntity<HoldView> acquireHold(
       @PathVariable UUID showtimeId,
       @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @RequestHeader(value = "X-Queue-Admission-Token", required = false)
+          String queueAdmissionToken,
+      @RequestHeader(value = "X-Device-Fingerprint", required = false) String deviceFingerprint,
       @Valid @RequestBody AcquireHoldRequest request) {
     HoldView hold =
         acquireHoldUseCase.execute(
@@ -69,8 +87,25 @@ public class HoldController {
                 request.quantity(),
                 request.tierType(),
                 request.accessibleOnly(),
-                request.allowSplit()));
+                request.allowSplit(),
+                queueAdmissionToken,
+                deviceFingerprint,
+                request.promoCode()));
     return ResponseEntity.status(HttpStatus.CREATED).body(hold);
+  }
+
+  @PostMapping("/holds/{holdToken}/promo")
+  @RateLimit(scope = "hold-promo", limit = 20, windowSeconds = 60, by = RateLimitKeyType.USER_OR_IP)
+  @Operation(summary = "Apply a promo code to an active hold")
+  public ResponseEntity<HoldView> applyPromo(
+      @PathVariable String holdToken, @Valid @RequestBody ApplyPromoRequest request) {
+    return ResponseEntity.ok(applyHoldPromoUseCase.execute(holdToken, request.promoCode()));
+  }
+
+  @DeleteMapping("/holds/{holdToken}/promo")
+  @Operation(summary = "Remove applied promo code from an active hold")
+  public ResponseEntity<HoldView> removePromo(@PathVariable String holdToken) {
+    return ResponseEntity.ok(applyHoldPromoUseCase.execute(holdToken, null));
   }
 
   @GetMapping("/holds/{holdToken}")

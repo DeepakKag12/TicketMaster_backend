@@ -93,7 +93,9 @@ class SeatHoldConcurrencyIT {
             SELECT ga.showtime_id, ga.section_id, ga.capacity
             FROM showtime_ga_inventory ga
             JOIN showtimes st ON st.id = ga.showtime_id
+            JOIN events e ON e.id = st.event_id
             WHERE st.status = 'ON_SALE'
+              AND e.is_high_demand = FALSE
             LIMIT 1
             """);
     UUID showtimeId = (UUID) gaTarget.get("showtime_id");
@@ -314,7 +316,9 @@ class SeatHoldConcurrencyIT {
         """
         SELECT st.id
         FROM showtimes st
+        JOIN events e ON e.id = st.event_id
         WHERE st.status = 'ON_SALE'
+          AND e.is_high_demand = FALSE
           AND EXISTS (
               SELECT 1 FROM show_seats ss
               WHERE ss.showtime_id = st.id AND ss.status = 'AVAILABLE'

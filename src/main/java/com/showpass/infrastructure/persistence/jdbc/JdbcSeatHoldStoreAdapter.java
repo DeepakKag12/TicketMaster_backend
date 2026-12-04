@@ -1,5 +1,6 @@
 package com.showpass.infrastructure.persistence.jdbc;
 
+import com.showpass.domain.model.PricingModels.PriceQuote;
 import com.showpass.domain.model.SeatHoldModels.ExpiredHoldCandidate;
 import com.showpass.domain.model.SeatHoldModels.HeldItemView;
 import com.showpass.domain.model.SeatHoldModels.HoldStatus;
@@ -32,12 +33,26 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
       UUID showtimeId,
       boolean splitWarning,
       Instant expiresAt,
+      String deviceFingerprint,
+      PriceQuote priceQuote,
       List<HeldItemView> items) {
+    long dynamicAdj = priceQuote != null ? priceQuote.dynamicAdjustmentMinorUnits() : 0L;
+    long fees = priceQuote != null ? priceQuote.totalFeesMinorUnits() : 0L;
+    long discount = priceQuote != null ? priceQuote.discountMinorUnits() : 0L;
+    long tax = priceQuote != null ? priceQuote.taxMinorUnits() : 0L;
+    long total = priceQuote != null ? priceQuote.grandTotalMinorUnits() : 0L;
+    String promoCode = priceQuote != null ? priceQuote.promoCode() : null;
+
     UUID holdId =
         jdbc.queryForObject(
             """
-            INSERT INTO seat_holds (hold_token, user_id, showtime_id, status, split_warning, expires_at)
-            VALUES (:holdToken, :userId, :showtimeId, 'ACTIVE', :splitWarning, :expiresAt)
+            INSERT INTO seat_holds (
+                hold_token, user_id, showtime_id, status, split_warning, expires_at,
+                device_fingerprint, dynamic_adjustment_minor, fees_minor, discount_minor,
+                tax_minor, total_minor, promo_code)
+            VALUES (
+                :holdToken, :userId, :showtimeId, 'ACTIVE', :splitWarning, :expiresAt,
+                :deviceFingerprint, :dynamicAdj, :fees, :discount, :tax, :total, :promoCode)
             RETURNING id
             """,
             new MapSqlParameterSource()
@@ -45,7 +60,14 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
                 .addValue("userId", userId)
                 .addValue("showtimeId", showtimeId)
                 .addValue("splitWarning", splitWarning)
-                .addValue("expiresAt", Timestamp.from(expiresAt)),
+                .addValue("expiresAt", Timestamp.from(expiresAt))
+                .addValue("deviceFingerprint", deviceFingerprint)
+                .addValue("dynamicAdj", dynamicAdj)
+                .addValue("fees", fees)
+                .addValue("discount", discount)
+                .addValue("tax", tax)
+                .addValue("total", total)
+                .addValue("promoCode", promoCode),
             UUID.class);
 
     if (items != null && !items.isEmpty()) {
@@ -73,12 +95,35 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
   }
 
   @Override
+  public void updateHoldQuote(UUID holdId, PriceQuote priceQuote) {
+    jdbc.update(
+        """
+        UPDATE seat_holds
+        SET dynamic_adjustment_minor = :dynamicAdj,
+            fees_minor = :fees,
+            discount_minor = :discount,
+            tax_minor = :tax,
+            total_minor = :total,
+            promo_code = :promoCode
+        WHERE id = :holdId
+        """,
+        new MapSqlParameterSource()
+            .addValue("holdId", holdId)
+            .addValue("dynamicAdj", priceQuote.dynamicAdjustmentMinorUnits())
+            .addValue("fees", priceQuote.totalFeesMinorUnits())
+            .addValue("discount", priceQuote.discountMinorUnits())
+            .addValue("tax", priceQuote.taxMinorUnits())
+            .addValue("total", priceQuote.grandTotalMinorUnits())
+            .addValue("promoCode", priceQuote.promoCode()));
+  }
+
+  @Override
   public Optional<StoredHoldRecord> findByToken(String holdToken) {
     List<HoldHeader> headers =
         jdbc.query(
             """
             SELECT sh.id, sh.hold_token, sh.user_id, sh.showtime_id, st.event_id,
-                   sh.status, sh.split_warning, sh.expires_at
+                   sh.status, sh.split_warning, sh.expires_at, sh.promo_code
             FROM seat_holds sh
             JOIN showtimes st ON st.id = sh.showtime_id
             WHERE sh.hold_token = :holdToken
@@ -99,7 +144,7 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
         jdbc.query(
             """
             SELECT sh.id, sh.hold_token, sh.user_id, sh.showtime_id, st.event_id,
-                   sh.status, sh.split_warning, sh.expires_at
+                   sh.status, sh.split_warning, sh.expires_at, sh.promo_code
             FROM seat_holds sh
             JOIN showtimes st ON st.id = sh.showtime_id
             WHERE sh.user_id = :userId
@@ -170,7 +215,8 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
       UUID eventId,
       HoldStatus status,
       boolean splitWarning,
-      Instant expiresAt) {}
+      Instant expiresAt,
+      String promoCode) {}
 
   private HoldHeader mapHeader(java.sql.ResultSet rs) throws java.sql.SQLException {
     return new HoldHeader(
@@ -181,7 +227,8 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
         rs.getObject("event_id", UUID.class),
         HoldStatus.valueOf(rs.getString("status")),
         rs.getBoolean("split_warning"),
-        rs.getTimestamp("expires_at").toInstant());
+        rs.getTimestamp("expires_at").toInstant(),
+        rs.getString("promo_code"));
   }
 
   private StoredHoldRecord toRecord(HoldHeader h, List<HeldItemView> items) {
@@ -194,6 +241,7 @@ public class JdbcSeatHoldStoreAdapter implements SeatHoldStore {
         h.status(),
         h.splitWarning(),
         h.expiresAt(),
+        h.promoCode(),
         items);
   }
 

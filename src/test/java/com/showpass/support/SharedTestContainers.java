@@ -3,6 +3,7 @@ package com.showpass.support;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 
 /** Singleton Postgres and Redis containers shared across all integration tests in the JVM. */
 public final class SharedTestContainers {
@@ -11,7 +12,9 @@ public final class SharedTestContainers {
       new PostgreSQLContainer<>("postgres:16-alpine");
 
   public static final GenericContainer<?> REDIS =
-      new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+      new GenericContainer<>("redis:7-alpine")
+          .withExposedPorts(6379)
+          .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
 
   static {
     POSTGRES.start();

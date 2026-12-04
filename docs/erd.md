@@ -86,4 +86,39 @@ erDiagram
         jsonb response_body
         timestamptz created_at
     }
+
+    FEE_SCHEDULES {
+        uuid id PK
+        uuid event_id FK
+        string code
+        string label
+        string fee_type
+        bigint rate_value
+        boolean active
+    }
+
+    PROMO_CODES {
+        uuid id PK
+        string code UK
+        string discount_type
+        bigint discount_value
+        bigint max_discount_minor
+        bigint min_order_minor
+        uuid event_id FK
+        int max_total_uses
+        int used_count
+        int max_uses_per_user
+        timestamptz valid_from
+        timestamptz valid_until
+        boolean active
+    }
+
+    PROMO_REDEMPTIONS {
+        uuid id PK
+        uuid promo_code_id FK
+        uuid user_id FK
+        uuid order_id
+        bigint discount_minor
+        timestamptz redeemed_at
+    }
 ```

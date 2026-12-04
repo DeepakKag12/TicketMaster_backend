@@ -744,32 +744,181 @@ paths:
         "404":
           $ref: "#/components/responses/ProblemResponse"
 
-  # --- Phase 3–5 module skeletons ---
-  /waiting-room/{eventId}/join:
+  # --- Phase 3: Waiting Room, Pricing & Promos ---
+  /showtimes/{showtimeId}/queue/join:
     post:
       tags: [WaitingRoom]
-      summary: Join virtual waiting room queue for high-demand event (Phase 3)
+      summary: Join virtual waiting room queue for a high-demand showtime
       security:
         - bearerAuth: []
       parameters:
         - in: path
-          name: eventId
+          name: showtimeId
           required: true
           schema:
             type: string
             format: uuid
       responses:
         "200":
-          description: Queue ticket issued
+          description: Current queue position or immediate admission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueueStatusResponse"
+        "429":
+          $ref: "#/components/responses/ProblemResponse"
+  /showtimes/{showtimeId}/queue/status:
+    get:
+      tags: [WaitingRoom]
+      summary: Poll current waiting room position, ETA, and admission token
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Queue status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueueStatusResponse"
+  /showtimes/{showtimeId}/queue/leave:
+    delete:
+      tags: [WaitingRoom]
+      summary: Leave waiting room queue
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Left queue
+  /showtimes/{showtimeId}/queue/dev-admit:
+    post:
+      tags: [WaitingRoom]
+      summary: Admit next batch in dev/test mode for demo walkthroughs
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: count
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Updated queue status after batch admission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueueStatusResponse"
+  /organizer/showtimes/{showtimeId}/queue-config:
+    put:
+      tags: [WaitingRoom]
+      summary: Configure queue batch size and interval (organizer/admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueueConfigRequest"
+      responses:
+        "204":
+          description: Queue configuration saved
   /pricing/quote:
     post:
       tags: [Pricing]
-      summary: Compute itemized subtotal, fees, GST, and promo discount (Phase 3)
+      summary: Compute itemized subtotal, dynamic surge, fees, GST, and promo discount
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceQuoteRequest"
       responses:
         "200":
           description: Price breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceQuoteResponse"
+        "422":
+          $ref: "#/components/responses/ProblemResponse"
+        "429":
+          $ref: "#/components/responses/ProblemResponse"
+  /holds/{holdToken}/promo:
+    post:
+      tags: [Pricing]
+      summary: Apply a promo code to an active hold
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: holdToken
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyPromoRequest"
+      responses:
+        "200":
+          description: Updated hold with promo applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
+        "422":
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [Pricing]
+      summary: Remove applied promo code from an active hold
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: holdToken
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated hold with promo removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
   /orders:
     post:
       tags: [Orders]
@@ -1743,6 +1892,8 @@ components:
           type: integer
         maxSeatsPerOrder:
           type: integer
+        isHighDemand:
+          type: boolean
         siblingShowtimes:
           type: array
           items:
@@ -1776,6 +1927,9 @@ components:
           format: int64
         currency:
           type: string
+        priceQuote:
+          $ref: "#/components/schemas/PriceQuoteResponse"
+          nullable: true
         items:
           type: array
           items:
@@ -1936,3 +2090,147 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/SuggestedAlternativeDto"
+
+    QueueStatus:
+      type: string
+      enum: [NONE, QUEUED, ADMITTED]
+
+    QueueStatusResponse:
+      type: object
+      required:
+        [showtimeId, status, position, totalWaiting, estimatedWaitSeconds, batchSize, intervalSeconds, highDemand]
+      properties:
+        showtimeId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/QueueStatus"
+        position:
+          type: integer
+          format: int64
+        totalWaiting:
+          type: integer
+          format: int64
+        estimatedWaitSeconds:
+          type: integer
+          format: int64
+        admissionToken:
+          type: string
+          nullable: true
+        admissionExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        batchSize:
+          type: integer
+        intervalSeconds:
+          type: integer
+        highDemand:
+          type: boolean
+
+    QueueConfigRequest:
+      type: object
+      required: [batchSize, intervalSeconds]
+      properties:
+        batchSize:
+          type: integer
+          minimum: 1
+          maximum: 5000
+        intervalSeconds:
+          type: integer
+          minimum: 1
+          maximum: 300
+
+    PriceQuoteRequest:
+      type: object
+      required: [showtimeId]
+      properties:
+        showtimeId:
+          type: string
+          format: uuid
+        holdToken:
+          type: string
+          nullable: true
+        seatIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+        quantity:
+          type: integer
+          nullable: true
+        promoCode:
+          type: string
+          nullable: true
+
+    ApplyPromoRequest:
+      type: object
+      required: [promoCode]
+      properties:
+        promoCode:
+          type: string
+
+    PriceQuoteLineDto:
+      type: object
+      required: [code, label, kind, amountMinorUnits]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          enum: [TICKETS, SURGE, FEE, TAX, DISCOUNT]
+        amountMinorUnits:
+          type: integer
+          format: int64
+
+    PriceQuoteResponse:
+      type: object
+      required:
+        [currency, ticketCount, baseSubtotalMinorUnits, dynamicAdjustmentMinorUnits, adjustedSubtotalMinorUnits, discountMinorUnits, totalFeesMinorUnits, taxMinorUnits, grandTotalMinorUnits, surgeApplied, surgeMultiplier, lines]
+      properties:
+        currency:
+          type: string
+        ticketCount:
+          type: integer
+        baseSubtotalMinorUnits:
+          type: integer
+          format: int64
+        dynamicAdjustmentMinorUnits:
+          type: integer
+          format: int64
+        adjustedSubtotalMinorUnits:
+          type: integer
+          format: int64
+        discountMinorUnits:
+          type: integer
+          format: int64
+        promoCode:
+          type: string
+          nullable: true
+        promoDescription:
+          type: string
+          nullable: true
+        totalFeesMinorUnits:
+          type: integer
+          format: int64
+        taxMinorUnits:
+          type: integer
+          format: int64
+        grandTotalMinorUnits:
+          type: integer
+          format: int64
+        surgeApplied:
+          type: boolean
+        surgeMultiplier:
+          type: number
+          format: double
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceQuoteLineDto"

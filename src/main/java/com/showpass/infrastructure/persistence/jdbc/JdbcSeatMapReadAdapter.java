@@ -90,6 +90,7 @@ public class JdbcSeatMapReadAdapter implements SeatMapReadPort {
                         h.splitWarning(),
                         subtotal,
                         currency,
+                        null,
                         h.items());
                   })
               .orElse(null);
@@ -109,6 +110,7 @@ public class JdbcSeatMapReadAdapter implements SeatMapReadPort {
             header.status(),
             header.ticketLimitPerOrder(),
             maxSeatsPerOrder,
+            header.highDemand(),
             siblingShowtimes);
 
     return Optional.of(
@@ -177,6 +179,7 @@ public class JdbcSeatMapReadAdapter implements SeatMapReadPort {
       String status,
       int ticketLimitPerOrder,
       long availabilityVersion,
+      boolean highDemand,
       String currency) {}
 
   private Optional<ShowtimeHeader> fetchShowtimeHeader(UUID showtimeId) {
@@ -195,7 +198,8 @@ public class JdbcSeatMapReadAdapter implements SeatMapReadPort {
                    st.end_time,
                    st.status,
                    e.ticket_limit_per_order,
-                   st.availability_version
+                   st.availability_version,
+                   e.is_high_demand
             FROM showtimes st
             JOIN events e ON e.id = st.event_id
             JOIN venues v ON v.id = st.venue_id
@@ -218,6 +222,7 @@ public class JdbcSeatMapReadAdapter implements SeatMapReadPort {
                     rs.getString("status"),
                     rs.getInt("ticket_limit_per_order"),
                     rs.getLong("availability_version"),
+                    rs.getBoolean("is_high_demand"),
                     "INR"));
     return rows.stream().findFirst();
   }

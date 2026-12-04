@@ -31,3 +31,11 @@
   docker run --rm -i --network host grafana/k6 run - < backend/tests/load/seat-contention.js
   ```
 - **Observed k6 run status:** `k6` binary is not installed in the local workspace environment (listed in `MY ACTION ITEMS` for local execution); concurrency guarantees are verified in CI via Testcontainers in `SeatHoldConcurrencyIT`.
+
+## Phase 3: Virtual Waiting Room Surge (`tests/load/queue-surge.js`)
+- **Goal:** Absorb 300+ concurrent virtual waiting room joins/status polls in Redis `ZSET` (`queue:room:{showtimeId}`) with zero PostgreSQL lock contention (`p95 < 250ms`).
+- **Command:**
+  ```bash
+  docker run --rm --network host -v "$PWD/tests/load:/scripts" grafana/k6 run -e SHOWTIME_ID=<uuid> -e JWT=<token> /scripts/queue-surge.js
+  ```
+- **Observed / Expected:** `RedisQueueStore` executes single-round-trip Lua `ENQUEUE_IF_ABSENT_SCRIPT`, while `@RateLimit` absorbs excessive bursts with HTTP `429` + `Retry-After` before hitting DB connections.

@@ -1,6 +1,7 @@
 package com.showpass.domain.model;
 
 import com.showpass.domain.model.CatalogModels.ShowtimeSlot;
+import com.showpass.domain.model.PricingModels.PriceQuote;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -76,6 +77,7 @@ public final class SeatHoldModels {
       String status,
       int ticketLimitPerOrder,
       int maxSeatsPerOrder,
+      boolean isHighDemand,
       List<ShowtimeSlot> siblingShowtimes) {}
 
   public record HeldItemView(
@@ -99,6 +101,7 @@ public final class SeatHoldModels {
       boolean splitWarning,
       long subtotalMinorUnits,
       String currency,
+      PriceQuote priceQuote,
       List<HeldItemView> items) {}
 
   public record SeatMapView(
@@ -169,7 +172,8 @@ public final class SeatHoldModels {
       ShowtimeStatus showtimeStatus,
       EventStatus eventStatus,
       int ticketLimitPerOrder,
-      String currency) {}
+      String currency,
+      boolean highDemand) {}
 
   public record StoredHoldRecord(
       UUID holdId,
@@ -180,6 +184,7 @@ public final class SeatHoldModels {
       HoldStatus status,
       boolean splitWarning,
       Instant expiresAt,
+      String promoCode,
       List<HeldItemView> items) {}
 
   public record ExpiredHoldCandidate(UUID holdId, String holdToken, UUID userId, UUID showtimeId) {}

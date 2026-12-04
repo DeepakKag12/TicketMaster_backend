@@ -1,13 +1,18 @@
 package com.showpass.application.usecase.seatmap;
 
+import com.showpass.application.usecase.demand.QuotePriceUseCase;
 import com.showpass.domain.exception.DomainException;
 import com.showpass.domain.exception.ErrorCode;
+import com.showpass.domain.model.PricingModels.PriceQuote;
+import com.showpass.domain.model.SeatHoldModels.HeldItemView;
 import com.showpass.domain.model.SeatHoldModels.HoldStatus;
 import com.showpass.domain.model.SeatHoldModels.HoldView;
+import com.showpass.domain.model.SeatHoldModels.ShowtimeSalePolicy;
 import com.showpass.domain.model.SeatHoldModels.StoredHoldRecord;
 import com.showpass.domain.port.Authorizer;
 import com.showpass.domain.port.Clock;
 import com.showpass.domain.port.SeatHoldStore;
+import com.showpass.domain.port.SeatInventory;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,16 +23,22 @@ public class GetHoldUseCase {
 
   private final SeatHoldStore seatHoldStore;
   private final HoldReleaseCoordinator releaseCoordinator;
+  private final SeatInventory seatInventory;
+  private final QuotePriceUseCase quotePriceUseCase;
   private final Authorizer authorizer;
   private final Clock clock;
 
   public GetHoldUseCase(
       SeatHoldStore seatHoldStore,
       HoldReleaseCoordinator releaseCoordinator,
+      SeatInventory seatInventory,
+      QuotePriceUseCase quotePriceUseCase,
       Authorizer authorizer,
       Clock clock) {
     this.seatHoldStore = seatHoldStore;
     this.releaseCoordinator = releaseCoordinator;
+    this.seatInventory = seatInventory;
+    this.quotePriceUseCase = quotePriceUseCase;
     this.authorizer = authorizer;
     this.clock = clock;
   }
@@ -57,7 +68,14 @@ public class GetHoldUseCase {
 
     long subtotal =
         hold.items().stream().mapToLong(i -> i.unitPriceMinorUnits() * i.quantity()).sum();
+    int ticketCount = hold.items().stream().mapToInt(HeldItemView::quantity).sum();
     String currency = hold.items().isEmpty() ? "INR" : hold.items().get(0).currency();
+    ShowtimeSalePolicy policy = seatInventory.findShowtimePolicy(hold.showtimeId()).orElse(null);
+    PriceQuote quote =
+        policy != null
+            ? quotePriceUseCase.buildQuote(
+                policy, hold.userId(), subtotal, ticketCount, hold.promoCode())
+            : null;
 
     return new HoldView(
         hold.holdToken(),
@@ -69,6 +87,7 @@ public class GetHoldUseCase {
         hold.splitWarning(),
         subtotal,
         currency,
+        quote,
         hold.items());
   }
 }

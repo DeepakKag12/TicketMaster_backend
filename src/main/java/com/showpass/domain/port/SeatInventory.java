@@ -14,6 +14,10 @@ public interface SeatInventory {
 
   Optional<ShowtimeSalePolicy> findShowtimePolicy(UUID showtimeId);
 
+  ShowtimeCapacitySummary findShowtimeCapacity(UUID showtimeId);
+
+  record ShowtimeCapacitySummary(int totalCapacity, int remainingCapacity) {}
+
   /**
    * Locks exact requested seats via single conditional UPDATE; returns locked items or conflicts.
    */

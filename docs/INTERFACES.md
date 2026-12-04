@@ -35,12 +35,22 @@ Every domain/application port is small and focused (Interface Segregation Princi
 | `RealtimeOutboxWriter` | `com.showpass.domain.port` | Transactional `realtime_outbox` append on seat change | `JdbcRealtimeOutboxAdapter` |
 | `RealtimePublisher` | `com.showpass.domain.port` | Cross-instance Redis Pub/Sub -> STOMP delta relay | `RedisRealtimePublisher` |
 
-## Planned Ports Across Phases 3–5
+## Implemented in Phase 3
+| Port | Package | Responsibility | Active Implementation(s) |
+| :--- | :--- | :--- | :--- |
+| `QueueStore` | `com.showpass.domain.port` | Redis ZSET waiting room queue & admission TTL keys | `RedisQueueStore` |
+| `AdmissionPolicy` | `com.showpass.domain.port` | Batch size computation per admission interval | `FixedBatchAdmissionPolicy` |
+| `QueueTokenSigner` | `com.showpass.domain.port` | HMAC-SHA256 signed queue admission tokens | `HmacQueueTokenSigner` |
+| `QueueRealtimePublisher` | `com.showpass.domain.port` | STOMP queue batch & user admission notifications | `RedisQueueRealtimePublisher` |
+| `RateLimiter` | `com.showpass.domain.port` | Atomic Redis fixed/sliding-window throttling | `RedisRateLimiter` |
+| `PricingStrategy` | `com.showpass.domain.port` | Composable ticket pricing (base + demand surge) | `BaseTierPricingStrategy`, `DemandSurgePricingStrategy` |
+| `FeeSchedulePort` | `com.showpass.domain.port` | DB-backed event/global fee schedule lookup | `JdbcFeeScheduleAdapter` |
+| `PromoCodePort` | `com.showpass.domain.port` | Promo code lookup & user redemption counts | `JdbcPromoCodeAdapter` |
+| `DiscountStrategy` | `com.showpass.domain.port` | Percentage (capped) & flat promo discount calculation | `PercentageDiscountStrategy`, `FlatAmountDiscountStrategy` |
+
+## Planned Ports Across Phases 4–5
 | Port | Phase | Responsibility | Planned Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `QueueStore` | Phase 3 | Waiting room queue ZSET & admission tokens | `RedisQueueStore` |
-| `PricingStrategy` | Phase 3 | Base vs surge/dynamic ticket pricing | `FixedPricingStrategy`, `DemandTierPricingStrategy` |
-| `FeeCalculator` | Phase 3 | Service fee, facility charge, GST math | `IndianGstFeeCalculator` |
 | `PaymentGateway` | Phase 4 | Intent creation, capture, webhook verify | `MockPaymentGateway`, `StripePaymentGateway` |
 | `TicketIssuer` | Phase 4 | Issue digital ticket rows & PDF passes | `ShowPassTicketIssuer` |
 | `TicketQrSigner` | Phase 4 | Rotating HMAC QR payload sign/verify | `HmacTotpQrSigner` |
