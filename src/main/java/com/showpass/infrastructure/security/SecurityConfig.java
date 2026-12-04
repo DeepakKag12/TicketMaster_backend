@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -27,12 +28,15 @@ public class SecurityConfig {
 
   private final ShowPassProperties properties;
   private final HandlerExceptionResolver handlerExceptionResolver;
+  private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
   public SecurityConfig(
       ShowPassProperties properties,
-      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
+      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver,
+      JwtAuthenticationFilter jwtAuthenticationFilter) {
     this.properties = properties;
     this.handlerExceptionResolver = handlerExceptionResolver;
+    this.jwtAuthenticationFilter = jwtAuthenticationFilter;
   }
 
   @Bean
@@ -64,10 +68,23 @@ public class SecurityConfig {
                         "/actuator/health/**",
                         "/v3/api-docs/**",
                         "/swagger-ui/**",
-                        "/swagger-ui.html")
+                        "/swagger-ui.html",
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/google",
+                        "/api/v1/auth/refresh",
+                        "/api/v1/auth/logout",
+                        "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/reset-password",
+                        "/api/v1/assets/**")
                     .permitAll()
+                    .requestMatchers("/api/v1/organizer/**")
+                    .hasAnyRole("ORGANIZER", "ADMIN")
+                    .requestMatchers("/api/v1/admin/**")
+                    .hasRole("ADMIN")
                     .anyRequest()
                     .authenticated())
+        .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
         .exceptionHandling(
             exceptions ->
                 exceptions

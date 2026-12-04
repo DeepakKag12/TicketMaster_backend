@@ -2,22 +2,26 @@
 
 Every domain/application port is small and focused (Interface Segregation Principle), defined in `com.showpass.domain.port` (or application policy ports), and implemented via Spring-configured adapters in `com.showpass.infrastructure`.
 
-## Implemented in Checkpoint 1A
+## Implemented in Phase 1 (Checkpoints 1A & 1B)
 | Port | Package | Responsibility | Active Implementation(s) |
 | :--- | :--- | :--- | :--- |
 | `Clock` | `com.showpass.domain.port` | UTC current time abstraction | `ClockConfig` (`Instant::now`) |
 | `DependencyProbe` | `com.showpass.domain.port` | Health check for infra dependencies | `PostgresReadinessProbe`, `RedisReadinessProbe` |
+| `Authorizer` | `com.showpass.domain.port` | Caller principal, RBAC, and ownership checks | `SpringSecurityAuthorizer` |
+| `AuthStrategy` | `com.showpass.domain.port` | Pluggable login strategies | `PasswordAuthStrategy`, `GoogleOAuthStrategy` |
+| `PasswordHasher` | `com.showpass.domain.port` | Password hashing & verification | `Argon2PasswordHasher` |
+| `TokenSigner` | `com.showpass.domain.port` | JWT access token signing & parsing | `NimbusJwtTokenSigner` |
+| `TokenRevocationStore` | `com.showpass.domain.port` | Access JTI & watermark revocation | `RedisTokenRevocationStore` |
+| `RateLimiter` | `com.showpass.domain.port` | Distributed sliding/window rate limiter | `RedisRateLimiter` |
+| `NotificationSender` | `com.showpass.domain.port` | Email dispatch abstraction | `ConsoleNotificationSender`, `SmtpNotificationSender` |
+| `AuditLogger` | `com.showpass.domain.port` | Append-only audit trail | `JpaAuditLogger` |
+| `AuthUserStore` | `com.showpass.domain.port` | User & profile persistence port | `JpaUserStoreAdapter` |
+| `RefreshTokenStore` | `com.showpass.domain.port` | Rotating refresh token family persistence | `JpaRefreshTokenStoreAdapter` |
+| `AuthTokenStore` | `com.showpass.domain.port` | Password reset & OAuth account persistence | `JpaAuthTokenStoreAdapter` |
 
-## Planned Ports Across Phases 1–5
+## Planned Ports Across Phases 1C–5
 | Port | Phase | Responsibility | Planned Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `Authorizer` | Phase 1B / 5 | Ownership & RBAC policy checks | `SpringSecurityAuthorizer` |
-| `AuthStrategy` | Phase 1B | Pluggable login strategies | `PasswordAuthStrategy`, `GoogleOAuthStrategy` |
-| `PasswordHasher` | Phase 1B | Password hashing & verification | `Argon2PasswordHasher` (BouncyCastle) |
-| `TokenSigner` | Phase 1B | JWT access token signing & parsing | `NimbusJwtTokenSigner` |
-| `TokenRevocationStore` | Phase 1B | Access JTI & refresh family revocation | `RedisTokenRevocationStore` |
-| `RateLimiter` | Phase 1B / 3 | Distributed sliding/bucket rate limiting | `RedisRateLimiter` |
-| `NotificationSender` | Phase 1B / 4 | Email dispatch abstraction | `ConsoleNotificationSender`, `SmtpNotificationSender` |
 | `SearchEngine` | Phase 1C | Full-text & typo-tolerant catalog search | `PostgresFtsSearchEngine` |
 | `FeedSectionProvider` | Phase 1C | Extensible home feed shelf strategies | `RecommendedFeedProvider`, `TrendingFeedProvider`, `WeekendFeedProvider`, `CategoryFeedProvider` |
 | `SeatLockManager` | Phase 2 | Fast-layer distributed hold tracking | `RedisSeatLockManager` (with PG source of truth) |

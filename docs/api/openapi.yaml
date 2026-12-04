@@ -79,74 +79,209 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthSnapshot"
 
-  # --- Phase 1 planned endpoints (expanded with full schemas in Checkpoints 1B-1C) ---
+  # --- Phase 1B: Authentication & User Profile ---
   /auth/register:
     post:
       tags: [Auth]
-      summary: Register a new user account (Phase 1B)
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
       responses:
         "201":
-          description: Registered
+          description: Registered and authenticated
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
         "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "409":
           $ref: "#/components/responses/ProblemResponse"
   /auth/login:
     post:
       tags: [Auth]
-      summary: Authenticate with email and password (Phase 1B)
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
       responses:
         "200":
           description: Authenticated
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
         "401":
+          $ref: "#/components/responses/ProblemResponse"
+        "429":
+          $ref: "#/components/responses/ProblemResponse"
+  /auth/google:
+    post:
+      tags: [Auth]
+      summary: Authenticate or link account with Google OAuth token/code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleAuthRequest"
+      responses:
+        "200":
+          description: Authenticated via Google
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "503":
           $ref: "#/components/responses/ProblemResponse"
   /auth/refresh:
     post:
       tags: [Auth]
-      summary: Rotate refresh token cookie and issue a new access token (Phase 1B)
+      summary: Rotate refresh token cookie and issue a new access token
       responses:
         "200":
           description: Token rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
         "401":
           $ref: "#/components/responses/ProblemResponse"
   /auth/logout:
     post:
       tags: [Auth]
-      summary: Revoke current session refresh token and access token (Phase 1B)
+      summary: Revoke current session refresh token and access token
       responses:
         "204":
           description: Logged out
   /auth/logout-all:
     post:
       tags: [Auth]
-      summary: Revoke all active refresh token families for user (Phase 1B)
+      summary: Revoke all active refresh token families and access tokens for caller
       security:
         - bearerAuth: []
       responses:
         "204":
           description: All sessions revoked
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
   /auth/forgot-password:
     post:
       tags: [Auth]
-      summary: Request password reset email without user enumeration (Phase 1B)
+      summary: Request password reset email without user enumeration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
       responses:
         "202":
-          description: Accepted
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericMessageResponse"
   /auth/reset-password:
     post:
       tags: [Auth]
-      summary: Reset password with single-use token (Phase 1B)
+      summary: Reset password with single-use reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
         "200":
-          description: Password reset
+          description: Password reset succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericMessageResponse"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "422":
+          $ref: "#/components/responses/ProblemResponse"
   /users/me:
     get:
       tags: [Auth]
-      summary: Fetch authenticated user profile (Phase 1B)
+      summary: Fetch authenticated user profile
       security:
         - bearerAuth: []
       responses:
         "200":
           description: Profile returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
         "401":
+          $ref: "#/components/responses/ProblemResponse"
+    patch:
+      tags: [Auth]
+      summary: Update authenticated user profile (name, phone, saved city)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+  /organizer/summary:
+    get:
+      tags: [Organizer]
+      summary: Organizer studio overview summary (ORGANIZER or ADMIN role)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Organizer studio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAreaSummaryResponse"
+        "403":
+          $ref: "#/components/responses/ProblemResponse"
+  /admin/overview:
+    get:
+      tags: [Admin]
+      summary: Platform administration overview (ADMIN role only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Admin console overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAreaSummaryResponse"
+        "403":
           $ref: "#/components/responses/ProblemResponse"
   /home:
     get:
@@ -461,3 +596,155 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/ComponentStatus"
+
+    UserRole:
+      type: string
+      enum: [USER, ORGANIZER, ADMIN]
+
+    RegisterRequest:
+      type: object
+      required: [fullName, email, password]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        phone:
+          type: string
+          nullable: true
+        savedCityId:
+          type: string
+          format: uuid
+          nullable: true
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+        keepMeSignedIn:
+          type: boolean
+          default: true
+
+    GoogleAuthRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+        authorizationCode:
+          type: string
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          minLength: 16
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    UpdateProfileRequest:
+      type: object
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          type: string
+          nullable: true
+        savedCityId:
+          type: string
+          format: uuid
+          nullable: true
+
+    UserProfileResponse:
+      type: object
+      required: [id, fullName, email, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/UserRole"
+        savedCityId:
+          type: string
+          format: uuid
+          nullable: true
+        savedCitySlug:
+          type: string
+          nullable: true
+        savedCityName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, user]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresInSeconds:
+          type: integer
+          format: int64
+        user:
+          $ref: "#/components/schemas/UserProfileResponse"
+
+    GenericMessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    RoleAreaSummaryResponse:
+      type: object
+      required: [area, role, message, managedEventCount]
+      properties:
+        area:
+          type: string
+        role:
+          $ref: "#/components/schemas/UserRole"
+        message:
+          type: string
+        managedEventCount:
+          type: integer
+          format: int64
