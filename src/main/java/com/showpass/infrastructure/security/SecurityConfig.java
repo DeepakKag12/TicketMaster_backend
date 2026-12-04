@@ -77,7 +77,8 @@ public class SecurityConfig {
                         "/api/v1/auth/logout",
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/reset-password",
-                        "/api/v1/assets/**")
+                        "/api/v1/assets/**",
+                        "/ws/**")
                     .permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
@@ -87,7 +88,9 @@ public class SecurityConfig {
                         "/api/v1/events/**",
                         "/api/v1/attractions/**",
                         "/api/v1/venues/**",
-                        "/api/v1/search/**")
+                        "/api/v1/search/**",
+                        "/api/v1/showtimes/*/seat-map",
+                        "/api/v1/showtimes/*/availability")
                     .permitAll()
                     .requestMatchers("/api/v1/organizer/**")
                     .hasAnyRole("ORGANIZER", "ADMIN")

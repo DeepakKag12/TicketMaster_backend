@@ -3,6 +3,7 @@ package com.showpass.interfaces.rest.advice;
 import com.showpass.domain.exception.DomainException;
 import com.showpass.domain.exception.ErrorCode;
 import com.showpass.domain.exception.RateLimitExceededException;
+import com.showpass.domain.exception.SeatTakenException;
 import com.showpass.domain.port.Clock;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -48,6 +49,9 @@ public class GlobalExceptionHandler {
     if (ex instanceof RateLimitExceededException rateLimited) {
       builder.header(
           HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1L, rateLimited.retryAfterSeconds())));
+    } else if (ex instanceof SeatTakenException seatTaken) {
+      problem.setProperty("unavailableSeatIds", seatTaken.unavailableSeatIds());
+      problem.setProperty("suggestedAlternatives", seatTaken.suggestedAlternatives());
     }
     return builder.body(problem);
   }

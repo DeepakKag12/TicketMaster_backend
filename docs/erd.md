@@ -21,6 +21,8 @@ erDiagram
     EVENTS ||--o{ SHOWTIMES : "scheduled_as"
     VENUES ||--o{ SHOWTIMES : "hosts"
     SHOWTIMES ||--o{ SHOW_SEATS : "materializes"
+    SHOWTIMES ||--o{ SHOWTIME_GA_INVENTORY : "allocates_ga"
+    VENUE_SECTIONS ||--o{ SHOWTIME_GA_INVENTORY : "has_ga_pool"
     SEATS ||--o{ SHOW_SEATS : "instantiated_as"
 
     SHOWTIMES ||--o{ WAITING_ROOM_ENTRIES : "queues"
@@ -29,6 +31,31 @@ erDiagram
     EVENTS ||--o{ PROMO_CODES : "offers"
     SHOWTIMES ||--o{ SEAT_HOLDS : "locks"
     USERS ||--o{ SEAT_HOLDS : "holds"
+    SEAT_HOLDS ||--o{ HOLD_ITEMS : "reserves"
+    SHOW_SEATS ||--o{ HOLD_ITEMS : "temporarily_locked_by"
+    VENUE_SECTIONS ||--o{ HOLD_ITEMS : "ga_reserved_in"
+
+    REALTIME_OUTBOX {
+        uuid id PK
+        uuid showtime_id
+        bigint show_version
+        string event_type
+        jsonb payload
+        string status
+        timestamptz created_at
+        timestamptz published_at
+    }
+
+    NOTIFICATION_OUTBOX {
+        uuid id PK
+        uuid user_id
+        string event_type
+        jsonb payload
+        string status
+        int attempts
+        timestamptz next_attempt_at
+        timestamptz created_at
+    }
 
     USERS ||--o{ ORDERS : "places"
     SHOWTIMES ||--o{ ORDERS : "for_showtime"

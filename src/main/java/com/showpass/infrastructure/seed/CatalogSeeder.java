@@ -748,6 +748,23 @@ public class CatalogSeeder implements ApplicationRunner {
         ON CONFLICT (showtime_id, seat_id) DO NOTHING
         """,
         batch);
+
+    List<Object[]> gaBatch = new ArrayList<>();
+    for (var section : venue.layout().sections()) {
+      if (section.kind() == SectionKind.GENERAL_ADMISSION && section.gaCapacity() != null) {
+        int soldOrHeld = stStatus == ShowtimeStatus.SOLD_OUT ? section.gaCapacity() : 0;
+        gaBatch.add(new Object[] {showtimeId, section.id(), section.gaCapacity(), soldOrHeld});
+      }
+    }
+    if (!gaBatch.isEmpty()) {
+      jdbc.batchUpdate(
+          """
+          INSERT INTO showtime_ga_inventory (showtime_id, section_id, capacity, sold_or_held, version)
+          VALUES (?, ?, ?, ?, 0)
+          ON CONFLICT (showtime_id, section_id) DO NOTHING
+          """,
+          gaBatch);
+    }
   }
 
   private String posterUrl(String slug, String title, String category) {

@@ -628,11 +628,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/FavoriteMutationResponse"
 
-  # --- Phase 2–5 module skeletons ---
-  /showtimes/{showtimeId}/seats:
+  # --- Phase 2: Interactive Seat Map, Holds & Live Sync ---
+  /showtimes/{showtimeId}/seat-map:
     get:
       tags: [Seats]
-      summary: Fetch seat map layout and live availability (Phase 2)
+      summary: Fetch showtime venue layout, ordered sections, seat statuses, and active caller hold
       parameters:
         - in: path
           name: showtimeId
@@ -642,20 +642,109 @@ paths:
             format: uuid
       responses:
         "200":
-          description: Seat map payload
-  /holds:
+          description: Seat map layout and live status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeatMapResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
+  /showtimes/{showtimeId}/availability:
+    get:
+      tags: [Seats]
+      summary: Compact versioned availability snapshot for WebSocket delta resync and polling fallback
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Availability snapshot with monotonic showtime version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilitySnapshotResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
+  /showtimes/{showtimeId}/holds:
     post:
       tags: [Seats]
-      summary: Lock seats or GA tickets with TTL (Phase 2)
+      summary: Acquire an atomic TTL hold on manual seats, best-available seats, or GA section tickets
       security:
         - bearerAuth: []
       parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcquireHoldRequest"
       responses:
         "201":
-          description: Hold created
+          description: Hold created with expiry countdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
         "409":
+          description: One or more requested seats/GA spots were taken; includes conflicting IDs and nearby suggestions
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/SeatConflictProblemDetail"
+        "422":
           $ref: "#/components/responses/ProblemResponse"
+  /holds/{holdToken}:
+    get:
+      tags: [Seats]
+      summary: Inspect an active hold owned by the caller (survives page refresh)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: holdToken
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active hold summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
+        "410":
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [Seats]
+      summary: Explicitly release an active hold owned by the caller
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: holdToken
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Hold released
+        "404":
+          $ref: "#/components/responses/ProblemResponse"
+
+  # --- Phase 3–5 module skeletons ---
   /waiting-room/{eventId}/join:
     post:
       tags: [WaitingRoom]
@@ -1544,3 +1633,306 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FavoriteEntryDto"
+
+    SeatSelectionMode:
+      type: string
+      enum: [MANUAL, BEST_AVAILABLE, GENERAL_ADMISSION]
+
+    SeatStatusView:
+      type: string
+      enum: [AVAILABLE, LOCKED, MINE_LOCKED, BOOKED, BLOCKED]
+
+    HoldStatus:
+      type: string
+      enum: [ACTIVE, RELEASED, EXPIRED, CONVERTED]
+
+    SeatMapSectionDto:
+      type: object
+      required:
+        [id, name, tierType, kind, basePriceMinorUnits, currency, colorHex, displayOrder, availableCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        tierType:
+          type: string
+        kind:
+          type: string
+          enum: [RESERVED, GENERAL_ADMISSION]
+        basePriceMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        colorHex:
+          type: string
+        displayOrder:
+          type: integer
+        gaCapacity:
+          type: integer
+          nullable: true
+        gaRemaining:
+          type: integer
+          nullable: true
+        availableCount:
+          type: integer
+
+    SeatMapItemDto:
+      type: object
+      required:
+        [showSeatId, seatId, sectionId, rowLabel, seatNumber, seatType, gridX, gridY, priceMinorUnits, status]
+      properties:
+        showSeatId:
+          type: string
+          format: uuid
+        seatId:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+        rowLabel:
+          type: string
+        seatNumber:
+          type: string
+        seatType:
+          type: string
+          enum: [REGULAR, AISLE, WHEELCHAIR, VIP]
+        gridX:
+          type: integer
+        gridY:
+          type: integer
+        priceMinorUnits:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/SeatStatusView"
+
+    SeatMapShowtimeSummaryDto:
+      type: object
+      required:
+        [showtimeId, eventId, eventTitle, eventSlug, venueName, cityName, timezone, startTime, endTime, status, ticketLimitPerOrder, maxSeatsPerOrder]
+      properties:
+        showtimeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventTitle:
+          type: string
+        eventSlug:
+          type: string
+        venueName:
+          type: string
+        cityName:
+          type: string
+        timezone:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+        ticketLimitPerOrder:
+          type: integer
+        maxSeatsPerOrder:
+          type: integer
+        siblingShowtimes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShowtimeSlotDto"
+
+    HoldResponse:
+      type: object
+      required:
+        [holdToken, showtimeId, eventId, status, expiresAt, remainingSeconds, splitWarning, subtotalMinorUnits, currency, items]
+      properties:
+        holdToken:
+          type: string
+        showtimeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/HoldStatus"
+        expiresAt:
+          type: string
+          format: date-time
+        remainingSeconds:
+          type: integer
+          format: int64
+        splitWarning:
+          type: boolean
+        subtotalMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldItemDto"
+
+    HeldItemDto:
+      type: object
+      required: [sectionId, sectionName, quantity, unitPriceMinorUnits, currency]
+      properties:
+        showSeatId:
+          type: string
+          format: uuid
+          nullable: true
+        seatId:
+          type: string
+          format: uuid
+          nullable: true
+        sectionId:
+          type: string
+          format: uuid
+        sectionName:
+          type: string
+        rowLabel:
+          type: string
+          nullable: true
+        seatNumber:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        unitPriceMinorUnits:
+          type: integer
+          format: int64
+        currency:
+          type: string
+
+    SeatMapResponse:
+      type: object
+      required: [showtime, availabilityVersion, sections, seats]
+      properties:
+        showtime:
+          $ref: "#/components/schemas/SeatMapShowtimeSummaryDto"
+        availabilityVersion:
+          type: integer
+          format: int64
+        activeHold:
+          $ref: "#/components/schemas/HoldResponse"
+          nullable: true
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeatMapSectionDto"
+        seats:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeatMapItemDto"
+
+    AvailabilitySeatStatusDto:
+      type: object
+      required: [showSeatId, seatId, status]
+      properties:
+        showSeatId:
+          type: string
+          format: uuid
+        seatId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/SeatStatusView"
+
+    AvailabilityGaDto:
+      type: object
+      required: [sectionId, remaining]
+      properties:
+        sectionId:
+          type: string
+          format: uuid
+        remaining:
+          type: integer
+
+    AvailabilitySnapshotResponse:
+      type: object
+      required: [showtimeId, availabilityVersion, seats, gaSections]
+      properties:
+        showtimeId:
+          type: string
+          format: uuid
+        availabilityVersion:
+          type: integer
+          format: int64
+        seats:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySeatStatusDto"
+        gaSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilityGaDto"
+
+    AcquireHoldRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: "#/components/schemas/SeatSelectionMode"
+        seatIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 1
+          nullable: true
+        tierType:
+          type: string
+          nullable: true
+        accessibleOnly:
+          type: boolean
+        allowSplit:
+          type: boolean
+
+    SuggestedAlternativeDto:
+      type: object
+      required: [seatId, sectionId, sectionName, rowLabel, seatNumber, priceMinorUnits]
+      properties:
+        seatId:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+        sectionName:
+          type: string
+        rowLabel:
+          type: string
+        seatNumber:
+          type: string
+        priceMinorUnits:
+          type: integer
+          format: int64
+
+    SeatConflictProblemDetail:
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetail"
+        - type: object
+          properties:
+            unavailableSeatIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+            suggestedAlternatives:
+              type: array
+              items:
+                $ref: "#/components/schemas/SuggestedAlternativeDto"

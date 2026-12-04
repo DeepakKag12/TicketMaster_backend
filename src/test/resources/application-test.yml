@@ -40,3 +40,13 @@ showpass:
   integrations:
     image-storage: local
     demo-password: TestDemo@12345
+
+org:
+  jobrunr:
+    background-job-server:
+      enabled: true
+      poll-interval-in-seconds: 5
+    dashboard:
+      enabled: false
+    miscellaneous:
+      allow-anonymous-data-usage: false

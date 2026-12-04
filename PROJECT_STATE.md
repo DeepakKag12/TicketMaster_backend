@@ -1,51 +1,37 @@
 # ShowPass — Project State
 
-- **Current Phase:** Phase 1 Complete — Ready for Phase 2 (`START PHASE 2`)
-- **Backend Branch:** `phase-1-foundation` (tagged `phase-1-complete`)
-- **Frontend Branch:** `phase-1-foundation` (tagged `phase-1-complete`)
+- **Current Phase:** Phase 2 — Seat Map, Holds, Concurrency & Live Sync (**COMPLETE** — Verified `20/20` unit + `10/10` Testcontainers ITs + `4/4` Playwright E2E)
+- **Backend Branch:** `phase-2-seatmap`
+- **Frontend Branch:** `phase-2-seatmap`
 
-## Done Features (Phase 1)
-- **Kickoff & Checkpoint 1A:** Environment files, hexagonal scaffolding, ArchUnit, typed validated config (`EnvironmentStartupValidator` + `MissingConfigurationFailureAnalyzer`), `env-check.sh`, Docker Compose (Postgres 16, Redis 7, Mailpit, API), GitHub Actions CI, `openapi.yaml`, `INTERFACES.md`, `erd.md`, Frontend Vite/React/TS/Tailwind/Vitest/Playwright smoke.
-- **Checkpoint 1B — Schema, Seed & Authentication:**
-  - RE + Design docs (`re/auth.md`, `re/domain-model.md`, `re/roles.md`, `design/auth.md`, `design/domain-model.md`, `design/roles.md`).
-  - Flyway `V1__core_schema.sql` (`pg_trgm`, `tsvector` GIN triggers, `ux_show_seats_booked` partial unique index, `favorites`, `audit_logs`, `idempotency_records`) + `ddl-auto=validate`.
-  - Idempotent `@Profile("seed")` `CatalogSeeder` (`./scripts/seed.sh`): 10 Indian cities, 16 venues, 26 attractions, 72 events, 144 showtimes, 21,726 materialized `show_seats`, original SVG posters, 3 demo users (`user@showpass.dev`, `organizer@showpass.dev`, `admin@showpass.dev`).
-  - Auth (`Argon2id`, Nimbus JWT + rotating SHA-256 refresh cookies with reuse detection, Redis rate limiting/lockout & revocation, `AuthStrategy` for Password & Google OAuth, `NotificationSender`, RBAC endpoints).
-- **Checkpoint 1C — Discovery APIs, Search, Caching & Favorites:**
-  - RE + Design docs (`re/home-feed.md`, `re/search.md`, `re/event-pages.md`, `re/favorites.md`, `design/home-feed.md`, `design/search.md`, `design/event-pages.md`, `design/favorites.md`).
-  - `FeedSectionProvider` extensible shelf architecture powering `GET /api/v1/home?city=`.
-  - `GET /api/v1/cities`, `/api/v1/events` (filters, sort, cursor pagination), `/api/v1/events/{slug}`, `/api/v1/attractions/{slug}`, `/api/v1/venues/{slug}`.
-  - `SearchEngine` (`PostgresFtsSearchEngine` with weighted `tsvector` + `pg_trgm` typo tolerance, verified `"coldplya"` -> `Coldplay`) for `/api/v1/search/suggest`, `/search/events`, `/search/attractions`, `/search/venues`.
-  - Spring Cache + Redis read-through caching (`CacheConfig`) and `CatalogCacheInvalidator`.
-  - Polymorphic `FavoritesUseCase` (`/api/v1/favorites` + `/api/v1/favorites/{targetType}/{targetId}`).
-- **Checkpoint 1D — Frontend Shell, Design System & Discovery UI:**
-  - Modern Web Guidance-backed design system (`#0F172A` navy header, `#4F46E5`/`#6366F1` Electric Indigo accent, native `<dialog>` modals/sheets, light/dark toggle, `Plus Jakarta Sans` + `Inter`).
-  - Sticky two-tier header with live debounced `HeaderSearchBar` (Events/Artists/Venues groups), `CityPickerModal`, mobile bottom navigation bar, and `AuthModal` (Sign In, Register with password strength meter, Forgot Password, Demo quick-fill).
-  - Pages: `HomePage`, `ExplorePage` (URL-synced filters + mobile `Sheet` + quick date chips + tabs), `EventDetailPage` (`StatusBanner`, ticket-limit notice, `DatePill` showtime strip, venue slots, Leaflet `VenueMap`, Open Graph tags), `AttractionDetailPage`, `VenueDetailPage`, `FavoritesPage`, `AccountPage`, `ResetPasswordPage`, `OrganizerPlaceholderPage`, `AdminPlaceholderPage`, `ShowtimeSeatsPlaceholderPage`, `ResalePlaceholderPage`, `DevUiPage`, `NotFoundPage`.
-  - Fixed `Button asChild` Radix `<Slot>` multi-child bug, `PosterAssetController` SVG template `%` escaping (`500` -> `200 OK`), `CatalogSeeder` transaction-commit ordering before `System.exit`, and non-blocking `CityPickerModal` initial state.
+## Done Features
+- **Phase 1 (`phase-1-complete`):** Env validation, Flyway `V1__core_schema.sql`, Argon2/JWT auth + rotating refresh cookies + RBAC, Indian catalog seed (`10` cities, `16` venues, `26` attractions, `72` events, `144` showtimes, `21,726` `show_seats`), discovery, FTS + `pg_trgm` typo search, Redis read-through cache, favorites, BookMyShow-style frontend shell.
+- **Phase 2 Backend (`phase-2-seatmap`):**
+  - RE + Design docs: `re/{seat-map,seat-selection,seat-hold,concurrency-engine,realtime-availability}.md` and `design/{seat-map,seat-selection,seat-hold,concurrency-engine,realtime-availability}.md`.
+  - Updated `erd.md`, `openapi.yaml` (+ regenerated `api-types.generated.ts`), `INTERFACES.md`, `DECISIONS.md` (`ADR-013`–`ADR-016`), `perf.md`.
+  - Flyway `V2__holds.sql` (`showtimes.availability_version`, `showtime_ga_inventory`, `seat_holds`, `hold_items`, `realtime_outbox`, `notification_outbox`) + `CatalogSeeder` GA backfill.
+  - Layer-1 `RedisSeatLockManager` (atomic Lua batch lock/release, rollback compensation, fail-open) + Layer-2 `PostgresSeatInventoryAdapter` (CAS `UPDATE`, `FOR UPDATE SKIP LOCKED`, GA atomic counter).
+  - `SeatSelectionStrategy` (`ManualSelectionStrategy`, `BestAvailableStrategy`, `GeneralAdmissionStrategy`) + `AcquireHoldUseCase` (`Idempotency-Key`), `GetHoldUseCase`, `ReleaseHoldUseCase`, `ExpireHoldsUseCase`.
+  - JobRunr recurring sweeper (`ExpiredHoldCleanupJob`, every 15s) + `RealtimeOutboxDispatcher` (`150ms` batch) -> `RedisRealtimePublisher` (`seat-events`) -> STOMP `/ws` (`/topic/showtimes/{showtimeId}/seats`).
+  - `SeatSelectionStrategiesTest` (4/4), `SeatHoldConcurrencyIT` (60-thread same-seat race with/without Redis flush, GA oversell guard, idempotency, JobRunr expiry, two-STOMP-client sync), k6 script `tests/load/seat-contention.js`.
+- **Phase 2 Frontend (`phase-2-seatmap`):**
+  - `/showtimes/:showtimeId/seats` (`ShowtimeSeatsPage`, `SeatCanvasSvg` with zoom/pan/pinch & >1,200-seat virtualization + arrow-key ARIA nav, `SeatTraySidebar` with Manual/Best Available/GA Zones, `HoldCountdownBanner` with final-minute pulse, `ExpiredHoldModal`, `@stomp/stompjs` `useSeatRealtime` + 5s polling fallback).
+  - Vitest tests (`SeatCanvasSvg.test.tsx`, `HoldCountdownBanner.test.tsx`) + Playwright E2E `e2e/phase2.spec.ts`.
 
 ## In-Progress Item
-- None — awaiting `START PHASE 2`.
+- None (Phase 2 complete and tagged `phase-2-complete`).
 
-## Exact Next 3 Steps (Phase 2 Kickoff)
-1. Wait for `START PHASE 2` prompt from user.
-2. Read `backend/docs/CONTEXT.md`, `backend/PROJECT_STATE.md`, `backend/docs/DECISIONS.md`, `backend/docs/INTERFACES.md`, `frontend/docs/UI-STATE.md`, and `frontend/docs/UI-SOURCES.md`.
-3. Create branch `phase-2-seat-holds` from `phase-1-foundation` (or follow prompt branching instructions) and author Phase 2 RE + Design docs before coding seat map, Redis/PostgreSQL holds, concurrency tests, and STOMP live sync.
+## Exact Next 3 Steps
+1. Create branch `phase-3-demand` in both repos.
+2. Complete Phase 3 RE + Design docs (`waiting-room`, `anti-scalping`, `pricing-fees`, `promo-codes`), `erd.md`, `openapi.yaml` (+ `npm run api:types`).
+3. Implement `V3__pricing_fees_promos.sql`, Redis ZSET waiting room + batch admitter, `@RateLimit` AOP + limits, pricing/fee/promo engines, k6 surge test, and frontend `/showtimes/:showtimeId/queue` + pricing sidebar.
 
-## Redis Keys & Prefixes
-| Key / Pattern | Purpose | TTL |
+## Redis Keys & WebSocket Topics (Phase 2)
+| Key / Topic / Channel | Purpose | TTL / Cadence |
 | :--- | :--- | :--- |
-| `auth:rl:ip:<ip>` | Login IP request rate-limit counter | `RATE_LIMIT_WINDOW_SECONDS` (60s) |
-| `auth:lockout:<emailSha256>` | Failed password attempt lockout counter (max 5) | 15m |
-| `auth:revoked-jti:<jti>` | Individually logged-out JWT ID revocation | Remaining token `exp` |
-| `auth:revoked-before:<userId>` | Epoch-ms watermark for `logout-all` / password reset | 2h |
-| `showpass:cache:home-feed::<city\|all>` | Cached city-personalized home feed JSON | 2m |
-| `showpass:cache:events-list::<queryKey>` | Cached filtered/sorted event browse page | 60s |
-| `showpass:cache:event-detail::<slug>` | Cached event detail & venue showtime payload | 2m |
-| `showpass:cache:cities-list::all` | Cached active Indian cities list | 15m |
+| `seat:lock:{showtimeId}:{seatId}` | Layer-1 Lua batch seat lock (`{userId}:{holdToken}`) | `SEAT_LOCK_TTL_SECONDS` (600s) |
+| Redis Pub/Sub `seat-events` | Cross-instance `SeatDeltaBatch` broadcast | Real-time (`150ms` outbox batch) |
+| STOMP `/ws` -> `/topic/showtimes/{showtimeId}/seats` | Live seat & GA delta stream (versions monotonic) | `150ms` batched deltas |
 
-## Open Questions
-- None currently.
-
-## Known Issues
-- None currently. Local PostgreSQL, Redis, Mailpit, and Docker `api` run cleanly with placeholder/mock external provider keys (`Google OAuth` and `Cloudinary`/`Stripe` disabled until real keys supplied).
+## Open Questions / Blockers
+- None.

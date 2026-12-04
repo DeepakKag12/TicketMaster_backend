@@ -129,3 +129,13 @@ showpass:
     image-storage: ${IMAGE_STORAGE:local}
     cloudinary-url: ${CLOUDINARY_URL:}
     demo-password: ${DEMO_PASSWORD:}
+
+org:
+  jobrunr:
+    background-job-server:
+      enabled: true
+      poll-interval-in-seconds: 5
+    dashboard:
+      enabled: false
+    miscellaneous:
+      allow-anonymous-data-usage: false

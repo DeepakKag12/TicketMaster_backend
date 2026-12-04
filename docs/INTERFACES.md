@@ -23,12 +23,21 @@ Every domain/application port is small and focused (Interface Segregation Princi
 | `FeedSectionProvider` | `com.showpass.domain.port` | Ordered home feed shelf strategies | `RecommendedFeedProvider`, `TrendingFeedProvider`, `ThisWeekendFeedProvider`, category beans |
 | `FavoriteStore` | `com.showpass.domain.port` | Polymorphic event/artist/venue favorites | `JdbcFavoriteStoreAdapter` |
 
-## Planned Ports Across Phases 2–5
+## Implemented in Phase 2
+| Port | Package | Responsibility | Active Implementation(s) |
+| :--- | :--- | :--- | :--- |
+| `SeatMapReadPort` | `com.showpass.domain.port` | Read showtime seat map & compact versioned snapshot | `JdbcSeatMapReadAdapter` |
+| `SeatLockManager` | `com.showpass.domain.port` | Layer-1 atomic all-or-nothing Redis batch seat lock | `RedisSeatLockManager` (fails open to Postgres) |
+| `SeatInventory` | `com.showpass.domain.port` | Authoritative Postgres CAS, `SKIP LOCKED`, GA counters & version | `PostgresSeatInventoryAdapter` |
+| `SeatSelectionStrategy` | `com.showpass.domain.port` | Pluggable seat acquisition strategies (OCP factory) | `ManualSelectionStrategy`, `BestAvailableStrategy`, `GeneralAdmissionStrategy` |
+| `SeatHoldStore` | `com.showpass.domain.port` | `seat_holds` & `hold_items` lifecycle persistence | `JdbcSeatHoldStoreAdapter` |
+| `IdempotencyStore` | `com.showpass.domain.port` | `Idempotency-Key` request hash & response cache | `JdbcIdempotencyStoreAdapter` |
+| `RealtimeOutboxWriter` | `com.showpass.domain.port` | Transactional `realtime_outbox` append on seat change | `JdbcRealtimeOutboxAdapter` |
+| `RealtimePublisher` | `com.showpass.domain.port` | Cross-instance Redis Pub/Sub -> STOMP delta relay | `RedisRealtimePublisher` |
+
+## Planned Ports Across Phases 3–5
 | Port | Phase | Responsibility | Planned Implementation(s) |
 | :--- | :--- | :--- | :--- |
-| `SeatLockManager` | Phase 2 | Fast-layer distributed hold tracking | `RedisSeatLockManager` (with PG source of truth) |
-| `SeatInventory` | Phase 2 | Transactional DB seat/GA state transitions | `PostgresSeatInventoryAdapter` |
-| `RealtimePublisher` | Phase 2 | Broadcast seat & queue updates | `RedisStompRealtimePublisher` |
 | `QueueStore` | Phase 3 | Waiting room queue ZSET & admission tokens | `RedisQueueStore` |
 | `PricingStrategy` | Phase 3 | Base vs surge/dynamic ticket pricing | `FixedPricingStrategy`, `DemandTierPricingStrategy` |
 | `FeeCalculator` | Phase 3 | Service fee, facility charge, GST math | `IndianGstFeeCalculator` |
