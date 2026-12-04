@@ -4,6 +4,7 @@ import static com.showpass.infrastructure.seed.VenueLayoutGenerator.stableId;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.showpass.application.service.CatalogCacheInvalidator;
 import com.showpass.domain.model.EventCategory;
 import com.showpass.domain.model.EventStatus;
 import com.showpass.domain.model.Role;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -32,7 +34,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Idempotent database seeder activated strictly under the 'seed' Spring profile. Populates Indian
@@ -50,6 +52,8 @@ public class CatalogSeeder implements ApplicationRunner {
   private final ShowPassProperties properties;
   private final ObjectMapper objectMapper;
   private final ConfigurableApplicationContext context;
+  private final TransactionTemplate transactionTemplate;
+  private final ObjectProvider<CatalogCacheInvalidator> cacheInvalidatorProvider;
   private final boolean exitAfterRun;
 
   public CatalogSeeder(
@@ -58,24 +62,31 @@ public class CatalogSeeder implements ApplicationRunner {
       ShowPassProperties properties,
       ObjectMapper objectMapper,
       ConfigurableApplicationContext context,
+      TransactionTemplate transactionTemplate,
+      ObjectProvider<CatalogCacheInvalidator> cacheInvalidatorProvider,
       @Value("${showpass.seed.exit-after-run:false}") boolean exitAfterRun) {
     this.jdbc = jdbc;
     this.passwordHasher = passwordHasher;
     this.properties = properties;
     this.objectMapper = objectMapper;
     this.context = context;
+    this.transactionTemplate = transactionTemplate;
+    this.cacheInvalidatorProvider = cacheInvalidatorProvider;
     this.exitAfterRun = exitAfterRun;
   }
 
   @Override
-  @Transactional
   public void run(ApplicationArguments args) {
     log.info("Starting idempotent ShowPass catalog seeder...");
-    Map<String, UUID> cities = seedCities();
-    UUID organizerId = seedDemoUsers(cities.get("mumbai"));
-    List<SeededVenue> venues = seedVenues(cities);
-    List<UUID> attractionIds = seedAttractions();
-    seedEventsAndShowtimes(organizerId, venues, attractionIds);
+    transactionTemplate.executeWithoutResult(
+        status -> {
+          Map<String, UUID> cities = seedCities();
+          UUID organizerId = seedDemoUsers(cities.get("mumbai"));
+          List<SeededVenue> venues = seedVenues(cities);
+          List<UUID> attractionIds = seedAttractions();
+          seedEventsAndShowtimes(organizerId, venues, attractionIds);
+        });
+    cacheInvalidatorProvider.ifAvailable(CatalogCacheInvalidator::evictAllCatalogCaches);
     log.info("ShowPass catalog seeding complete.");
 
     if (exitAfterRun) {

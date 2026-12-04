@@ -1,31 +1,36 @@
 # ShowPass — Project State
 
-- **Current Phase:** Phase 1 — Foundation, Env, Auth, Catalog and Discovery
-- **Backend Branch:** `phase-1-foundation`
-- **Frontend Branch:** `phase-1-foundation`
+- **Current Phase:** Phase 1 Complete — Ready for Phase 2 (`START PHASE 2`)
+- **Backend Branch:** `phase-1-foundation` (tagged `phase-1-complete`)
+- **Frontend Branch:** `phase-1-foundation` (tagged `phase-1-complete`)
 
-## Done Features
-- **Kickoff & Checkpoint 1A:** Environment files, hexagonal scaffolding, ArchUnit, typed validated config, `env-check.sh`, Docker Compose (Postgres 16, Redis 7, Mailpit, API), GitHub Actions CI, `openapi.yaml` skeleton, `INTERFACES.md`, `erd.md`, Frontend Vite/React/TS/Tailwind/Vitest/Playwright smoke.
+## Done Features (Phase 1)
+- **Kickoff & Checkpoint 1A:** Environment files, hexagonal scaffolding, ArchUnit, typed validated config (`EnvironmentStartupValidator` + `MissingConfigurationFailureAnalyzer`), `env-check.sh`, Docker Compose (Postgres 16, Redis 7, Mailpit, API), GitHub Actions CI, `openapi.yaml`, `INTERFACES.md`, `erd.md`, Frontend Vite/React/TS/Tailwind/Vitest/Playwright smoke.
 - **Checkpoint 1B — Schema, Seed & Authentication:**
-  - RE + Design docs (`auth`, `domain-model`, `roles`).
-  - Flyway `V1__core_schema.sql` (`pg_trgm`, `tsvector` GIN triggers, `ux_show_seats_booked` partial unique index, `favorites`, `audit_logs`, `idempotency_records`) + `ddl-auto=validate` verified.
-  - Idempotent `@Profile("seed")` `CatalogSeeder` (`./scripts/seed.sh`): 10 Indian cities, 16 venues, 26 attractions, 72 events, 144 showtimes, >19k materialized `show_seats`, gradient SVG posters, 3 demo users.
-  - Auth (`Argon2id`, Nimbus JWT + rotating SHA-256 refresh cookies with reuse detection, Redis rate limiting/lockout & revocation, `AuthStrategy` for Password & Google OAuth, `NotificationSender`, RBAC role boundaries).
+  - RE + Design docs (`re/auth.md`, `re/domain-model.md`, `re/roles.md`, `design/auth.md`, `design/domain-model.md`, `design/roles.md`).
+  - Flyway `V1__core_schema.sql` (`pg_trgm`, `tsvector` GIN triggers, `ux_show_seats_booked` partial unique index, `favorites`, `audit_logs`, `idempotency_records`) + `ddl-auto=validate`.
+  - Idempotent `@Profile("seed")` `CatalogSeeder` (`./scripts/seed.sh`): 10 Indian cities, 16 venues, 26 attractions, 72 events, 144 showtimes, 21,726 materialized `show_seats`, original SVG posters, 3 demo users (`user@showpass.dev`, `organizer@showpass.dev`, `admin@showpass.dev`).
+  - Auth (`Argon2id`, Nimbus JWT + rotating SHA-256 refresh cookies with reuse detection, Redis rate limiting/lockout & revocation, `AuthStrategy` for Password & Google OAuth, `NotificationSender`, RBAC endpoints).
 - **Checkpoint 1C — Discovery APIs, Search, Caching & Favorites:**
-  - RE + Design docs (`home-feed`, `search`, `event-pages`, `favorites`).
+  - RE + Design docs (`re/home-feed.md`, `re/search.md`, `re/event-pages.md`, `re/favorites.md`, `design/home-feed.md`, `design/search.md`, `design/event-pages.md`, `design/favorites.md`).
   - `FeedSectionProvider` extensible shelf architecture powering `GET /api/v1/home?city=`.
   - `GET /api/v1/cities`, `/api/v1/events` (filters, sort, cursor pagination), `/api/v1/events/{slug}`, `/api/v1/attractions/{slug}`, `/api/v1/venues/{slug}`.
-  - `SearchEngine` (`PostgresFtsSearchEngine` with weighted `tsvector` + `pg_trgm` typo tolerance, verified `"coldplya"` → `Coldplay`) for `/api/v1/search/suggest`, `/search/events`, `/search/attractions`, `/search/venues`.
-  - Spring Cache + Redis read-through caching (`CacheConfig`) and explicit `CatalogCacheInvalidator`.
-  - Polymorphic `FavoritesUseCase` (`/api/v1/favorites` + `/api/v1/favorites/{targetType}/{targetId}`) with follower counts.
+  - `SearchEngine` (`PostgresFtsSearchEngine` with weighted `tsvector` + `pg_trgm` typo tolerance, verified `"coldplya"` -> `Coldplay`) for `/api/v1/search/suggest`, `/search/events`, `/search/attractions`, `/search/venues`.
+  - Spring Cache + Redis read-through caching (`CacheConfig`) and `CatalogCacheInvalidator`.
+  - Polymorphic `FavoritesUseCase` (`/api/v1/favorites` + `/api/v1/favorites/{targetType}/{targetId}`).
+- **Checkpoint 1D — Frontend Shell, Design System & Discovery UI:**
+  - Modern Web Guidance-backed design system (`#0F172A` navy header, `#4F46E5`/`#6366F1` Electric Indigo accent, native `<dialog>` modals/sheets, light/dark toggle, `Plus Jakarta Sans` + `Inter`).
+  - Sticky two-tier header with live debounced `HeaderSearchBar` (Events/Artists/Venues groups), `CityPickerModal`, mobile bottom navigation bar, and `AuthModal` (Sign In, Register with password strength meter, Forgot Password, Demo quick-fill).
+  - Pages: `HomePage`, `ExplorePage` (URL-synced filters + mobile `Sheet` + quick date chips + tabs), `EventDetailPage` (`StatusBanner`, ticket-limit notice, `DatePill` showtime strip, venue slots, Leaflet `VenueMap`, Open Graph tags), `AttractionDetailPage`, `VenueDetailPage`, `FavoritesPage`, `AccountPage`, `ResetPasswordPage`, `OrganizerPlaceholderPage`, `AdminPlaceholderPage`, `ShowtimeSeatsPlaceholderPage`, `ResalePlaceholderPage`, `DevUiPage`, `NotFoundPage`.
+  - Fixed `Button asChild` Radix `<Slot>` multi-child bug, `PosterAssetController` SVG template `%` escaping (`500` -> `200 OK`), `CatalogSeeder` transaction-commit ordering before `System.exit`, and non-blocking `CityPickerModal` initial state.
 
 ## In-Progress Item
-- **Checkpoint 1D:** Frontend BookMyShow-style shell, design system, `/dev/ui`, Home, Search & Filters, Event/Attraction/Venue detail pages, Favorites, Auth modal, Seat map placeholder, Playwright & Vitest tests, UI review.
+- None — awaiting `START PHASE 2`.
 
-## Exact Next 3 Steps
-1. Consult `modern-web-guidance` for dialogs/modals, forms/validation, responsive navigation, and dates/accessibility, then build design system tokens, base components, and `/dev/ui` style guide.
-2. Build the full two-tier sticky header, mobile bottom bar, city picker modal, auth modal (with demo quick-fill), home shelves, search & filter sidebar, event/artist/venue pages, and favorites page.
-3. Run Vitest, Playwright (register, search, open event), record UI review in `UI-STATE.md`, commit Checkpoint 1D, complete Phase 1 docs & handoff, tag `phase-1-complete`, and deliver Phase 1 Report.
+## Exact Next 3 Steps (Phase 2 Kickoff)
+1. Wait for `START PHASE 2` prompt from user.
+2. Read `backend/docs/CONTEXT.md`, `backend/PROJECT_STATE.md`, `backend/docs/DECISIONS.md`, `backend/docs/INTERFACES.md`, `frontend/docs/UI-STATE.md`, and `frontend/docs/UI-SOURCES.md`.
+3. Create branch `phase-2-seat-holds` from `phase-1-foundation` (or follow prompt branching instructions) and author Phase 2 RE + Design docs before coding seat map, Redis/PostgreSQL holds, concurrency tests, and STOMP live sync.
 
 ## Redis Keys & Prefixes
 | Key / Pattern | Purpose | TTL |
@@ -43,4 +48,4 @@
 - None currently.
 
 ## Known Issues
-- None currently.
+- None currently. Local PostgreSQL, Redis, Mailpit, and Docker `api` run cleanly with placeholder/mock external provider keys (`Google OAuth` and `Cloudinary`/`Stripe` disabled until real keys supplied).
