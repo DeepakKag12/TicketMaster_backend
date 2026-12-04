@@ -1,0 +1,4 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.showpass.infrastructure.config.EnvironmentStartupValidator
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.showpass.infrastructure.config.MissingConfigurationFailureAnalyzer

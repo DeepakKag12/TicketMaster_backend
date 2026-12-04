@@ -1,0 +1,22 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Maven & Java
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+uploads/

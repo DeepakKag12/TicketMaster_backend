@@ -1,0 +1,120 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: showpass-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: ${POSTGRES_JDBC_URL}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    url: ${POSTGRES_DIRECT_JDBC_URL:${POSTGRES_JDBC_URL}}
+    user: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
+    validate-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
+      timeout: 3s
+  cache:
+    type: redis
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: ${LOG_LEVEL:info}
+    com.showpass: ${LOG_LEVEL:info}
+
+showpass:
+  app:
+    frontend-base-url: ${APP_FRONTEND_BASE_URL}
+    api-base-url: ${APP_API_BASE_URL}
+    currency: ${CURRENCY:INR}
+  security:
+    jwt-access-secret: ${JWT_ACCESS_SECRET}
+    jwt-refresh-secret: ${JWT_REFRESH_SECRET}
+    jwt-access-expiry-ms: ${JWT_ACCESS_EXPIRY_MS:900000}
+    jwt-refresh-expiry-ms: ${JWT_REFRESH_EXPIRY_MS:604800000}
+    cookie-domain: ${COOKIE_DOMAIN:localhost}
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+    google-callback-url: ${GOOGLE_CALLBACK_URL:}
+  ticketing:
+    seat-lock-ttl-seconds: ${SEAT_LOCK_TTL_SECONDS:600}
+    max-seats-per-order: ${MAX_SEATS_PER_ORDER:6}
+    max-tickets-per-user-per-event: ${MAX_TICKETS_PER_USER_PER_EVENT:6}
+    ticket-qr-hmac-secret: ${TICKET_QR_HMAC_SECRET}
+    qr-token-ttl-seconds: ${QR_TOKEN_TTL_SECONDS:30}
+    transfer-expiry-hours: ${TRANSFER_EXPIRY_HOURS:168}
+    resale-max-price-percent: ${RESALE_MAX_PRICE_PERCENT:115}
+    service-fee-percent: ${SERVICE_FEE_PERCENT:10}
+    facility-charge-flat: ${FACILITY_CHARGE_FLAT:15}
+    order-processing-fee-flat: ${ORDER_PROCESSING_FEE_FLAT:20}
+    gst-percent: ${GST_PERCENT:18}
+    waiting-room-admit-per-interval: ${WAITING_ROOM_ADMIT_PER_INTERVAL:50}
+    waiting-room-interval-seconds: ${WAITING_ROOM_INTERVAL_SECONDS:5}
+    waiting-room-purchase-window-minutes: ${WAITING_ROOM_PURCHASE_WINDOW_MINUTES:15}
+    rate-limit-window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
+    rate-limit-max-requests: ${RATE_LIMIT_MAX_REQUESTS:120}
+  payments:
+    provider: ${PAYMENT_PROVIDER:MOCK}
+    stripe-api-key: ${STRIPE_API_KEY:}
+    stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  email:
+    provider: ${EMAIL_PROVIDER:console}
+    from-address: ${MAIL_FROM_ADDRESS:tickets@showpass.local}
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+  integrations:
+    ticketmaster-api-key: ${TICKETMASTER_API_KEY:}
+    image-storage: ${IMAGE_STORAGE:local}
+    cloudinary-url: ${CLOUDINARY_URL:}
+    demo-password: ${DEMO_PASSWORD:}

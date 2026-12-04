@@ -2,9 +2,462 @@ openapi: 3.1.0
 info:
   title: ShowPass API
   version: 0.1.0
-  description: Production-grade ticketing platform API specification (source of truth).
+  description: >
+    Production-grade ticketing platform API specification (source of truth across Phases 1–5).
+    All REST endpoints live under /api/v1, use cursor pagination, return X-Request-Id headers,
+    and emit RFC 7807 ProblemDetail payloads on errors.
 servers:
   - url: http://localhost:8080/api/v1
-    description: Local development
-paths: {}
-components: {}
+    description: Local API server
+tags:
+  - name: Health
+    description: Service liveness and readiness probes
+  - name: Auth
+    description: Phase 1 — Registration, login, OAuth, token rotation, password reset, profile
+  - name: Catalog
+    description: Phase 1 — Home feed, cities, events, attractions, venues
+  - name: Search
+    description: Phase 1 — Full-text + trigram autocomplete and search
+  - name: Favorites
+    description: Phase 1 — Polymorphic event/attraction/venue favorites and follows
+  - name: Seats
+    description: Phase 2 — Seat maps, interactive seat holds, GA holds, live status
+  - name: WaitingRoom
+    description: Phase 3 — Virtual queue join, status polling, purchase token admission
+  - name: Pricing
+    description: Phase 3 — Dynamic pricing previews, fee breakdowns, promo codes
+  - name: Orders
+    description: Phase 4 — Checkout orders, mock/Stripe payment intents, webhooks, refunds
+  - name: Tickets
+    description: Phase 4 — Wallet tickets, rotating QR codes, PDF passes, transfers
+  - name: Resale
+    description: Phase 4 — Capped peer-to-peer fan resale marketplace
+  - name: Organizer
+    description: Phase 5 — Organizer studio for events, showtimes, and analytics
+  - name: Scanner
+    description: Phase 5 — Gate check-in QR validation and admission logs
+  - name: Admin
+    description: Phase 5 — RBAC, platform settings, audit logs, DLQ inspection
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service liveness check
+      servers:
+        - url: http://localhost:8080
+      responses:
+        "200":
+          description: Service process is alive
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSnapshot"
+  /ready:
+    get:
+      tags: [Health]
+      summary: Service readiness check (PostgreSQL + Redis)
+      servers:
+        - url: http://localhost:8080
+      responses:
+        "200":
+          description: All core dependencies are reachable
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSnapshot"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSnapshot"
+
+  # --- Phase 1 planned endpoints (expanded with full schemas in Checkpoints 1B-1C) ---
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account (Phase 1B)
+      responses:
+        "201":
+          description: Registered
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password (Phase 1B)
+      responses:
+        "200":
+          description: Authenticated
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token cookie and issue a new access token (Phase 1B)
+      responses:
+        "200":
+          description: Token rotated
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current session refresh token and access token (Phase 1B)
+      responses:
+        "204":
+          description: Logged out
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Revoke all active refresh token families for user (Phase 1B)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: All sessions revoked
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email without user enumeration (Phase 1B)
+      responses:
+        "202":
+          description: Accepted
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password with single-use token (Phase 1B)
+      responses:
+        "200":
+          description: Password reset
+  /users/me:
+    get:
+      tags: [Auth]
+      summary: Fetch authenticated user profile (Phase 1B)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile returned
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+  /home:
+    get:
+      tags: [Catalog]
+      summary: City-personalized home feed shelves (Phase 1C)
+      responses:
+        "200":
+          description: Home feed shelves
+  /cities:
+    get:
+      tags: [Catalog]
+      summary: List active cities (Phase 1C)
+      responses:
+        "200":
+          description: City list
+  /events:
+    get:
+      tags: [Catalog]
+      summary: Browse events with filters, sorting, and cursor pagination (Phase 1C)
+      responses:
+        "200":
+          description: Paginated event list
+  /events/{slug}:
+    get:
+      tags: [Catalog]
+      summary: Get event details and grouped showtimes (Phase 1C)
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Event details
+  /attractions/{slug}:
+    get:
+      tags: [Catalog]
+      summary: Get artist/team/performer profile and upcoming events (Phase 1C)
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attraction details
+  /venues/{slug}:
+    get:
+      tags: [Catalog]
+      summary: Get venue profile and upcoming showtimes (Phase 1C)
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Venue details
+  /search/suggest:
+    get:
+      tags: [Search]
+      summary: Autocomplete suggestions grouped by events, attractions, and venues (Phase 1C)
+      responses:
+        "200":
+          description: Grouped suggestions
+  /favorites:
+    get:
+      tags: [Favorites]
+      summary: List caller favorites (Phase 1C)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Favorites list
+
+  # --- Phase 2–5 module skeletons ---
+  /showtimes/{showtimeId}/seats:
+    get:
+      tags: [Seats]
+      summary: Fetch seat map layout and live availability (Phase 2)
+      parameters:
+        - in: path
+          name: showtimeId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Seat map payload
+  /holds:
+    post:
+      tags: [Seats]
+      summary: Lock seats or GA tickets with TTL (Phase 2)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Hold created
+        "409":
+          $ref: "#/components/responses/ProblemResponse"
+  /waiting-room/{eventId}/join:
+    post:
+      tags: [WaitingRoom]
+      summary: Join virtual waiting room queue for high-demand event (Phase 3)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Queue ticket issued
+  /pricing/quote:
+    post:
+      tags: [Pricing]
+      summary: Compute itemized subtotal, fees, GST, and promo discount (Phase 3)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Price breakdown
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Create checkout order from active hold (Phase 4)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Order created
+  /tickets:
+    get:
+      tags: [Tickets]
+      summary: List user wallet tickets (Phase 4)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tickets list
+  /resale/listings:
+    get:
+      tags: [Resale]
+      summary: Browse verified fan resale listings (Phase 4)
+      responses:
+        "200":
+          description: Resale listings
+  /organizer/events:
+    post:
+      tags: [Organizer]
+      summary: Create or manage organizer events (Phase 5)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Event created
+  /scanner/verify:
+    post:
+      tags: [Scanner]
+      summary: Verify rotating QR pass at venue gate (Phase 5)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Verification outcome
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: Inspect immutable audit logs (Phase 5)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Audit log page
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    XRequestId:
+      description: Correlation request ID echoed on every response
+      schema:
+        type: string
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique client key preventing duplicate inventory holds or payments
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor token for keyset pagination
+      schema:
+        type: string
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    ProblemResponse:
+      description: RFC 7807 ProblemDetail error payload
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+
+  schemas:
+    Money:
+      type: object
+      required: [minorUnits, currency]
+      properties:
+        minorUnits:
+          type: integer
+          format: int64
+          description: Amount in minor units (e.g., paise for INR)
+        currency:
+          type: string
+          example: INR
+
+    CursorPageInfo:
+      type: object
+      required: [nextCursor, hasMore, limit]
+      properties:
+        nextCursor:
+          type: string
+          nullable: true
+        hasMore:
+          type: boolean
+        limit:
+          type: integer
+
+    ProblemDetail:
+      type: object
+      required: [type, title, status, detail, instance, errorCode, timestamp]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errorCode:
+          type: string
+          example: VALIDATION_ERROR
+        timestamp:
+          type: string
+          format: date-time
+        requestId:
+          type: string
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+
+    ComponentStatus:
+      type: object
+      required: [status, detail]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        detail:
+          type: string
+
+    HealthSnapshot:
+      type: object
+      required: [status, timestamp, components]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        timestamp:
+          type: string
+          format: date-time
+        components:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ComponentStatus"

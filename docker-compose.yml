@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: showpass-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB_NAME:-showpass_db}
+      POSTGRES_USER: ${POSTGRES_USERNAME:-showpass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-showpass_dev_pw_9f2a}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - showpass_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USERNAME:-showpass} -d ${POSTGRES_DB_NAME:-showpass_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: showpass-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - showpass_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: showpass-mailpit
+    ports:
+      - "${MAIL_PORT:-1025}:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8025/api/v1/info"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: showpass-api
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB_NAME:-showpass_db}
+      POSTGRES_DIRECT_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB_NAME:-showpass_db}
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+volumes:
+  showpass_pg_data:
+  showpass_redis_data:

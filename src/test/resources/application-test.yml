@@ -1,0 +1,42 @@
+spring:
+  flyway:
+    enabled: true
+
+showpass:
+  app:
+    frontend-base-url: http://localhost:5173
+    api-base-url: http://localhost:8080
+    currency: INR
+  security:
+    jwt-access-secret: dGVzdF9qd3RfYWNjZXNzX3NlY3JldF9mb3JfaW50ZWdyYXRpb25fdGVzdHM=
+    jwt-refresh-secret: dGVzdF9qd3RfcmVmcmVzaF9zZWNyZXRfZm9yX2ludGVncmF0aW9uX3Rlc3Rz
+    jwt-access-expiry-ms: 900000
+    jwt-refresh-expiry-ms: 604800000
+    cookie-domain: localhost
+  ticketing:
+    seat-lock-ttl-seconds: 600
+    max-seats-per-order: 6
+    max-tickets-per-user-per-event: 6
+    ticket-qr-hmac-secret: test_qr_hmac_secret_64_hex_placeholder_value
+    qr-token-ttl-seconds: 30
+    transfer-expiry-hours: 168
+    resale-max-price-percent: 115
+    service-fee-percent: 10
+    facility-charge-flat: 15
+    order-processing-fee-flat: 20
+    gst-percent: 18
+    waiting-room-admit-per-interval: 50
+    waiting-room-interval-seconds: 5
+    waiting-room-purchase-window-minutes: 15
+    rate-limit-window-seconds: 60
+    rate-limit-max-requests: 120
+  payments:
+    provider: MOCK
+  email:
+    provider: console
+    from-address: tickets@showpass.local
+    host: localhost
+    port: 1025
+  integrations:
+    image-storage: local
+    demo-password: TestDemo@12345
