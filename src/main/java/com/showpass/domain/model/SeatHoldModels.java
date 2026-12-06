@@ -69,6 +69,7 @@ public final class SeatHoldModels {
       UUID eventId,
       String eventTitle,
       String eventSlug,
+      String eventCategory,
       String venueName,
       String cityName,
       String timezone,

@@ -2173,6 +2173,8 @@ components:
           type: string
         eventSlug:
           type: string
+        eventCategory:
+          $ref: "#/components/schemas/EventCategory"
         venueName:
           type: string
         cityName:
