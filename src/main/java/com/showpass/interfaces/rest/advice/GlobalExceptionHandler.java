@@ -27,6 +27,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Global REST exception translator returning RFC 7807 ProblemDetail with stable error codes. */
 @RestControllerAdvice
@@ -122,6 +123,17 @@ public class GlobalExceptionHandler {
             "You do not have permission to access this resource.",
             request.getRequestURI());
     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+  }
+
+  @ExceptionHandler(NoResourceFoundException.class)
+  public ResponseEntity<ProblemDetail> handleNotFound(
+      NoResourceFoundException ex, HttpServletRequest request) {
+    ProblemDetail problem =
+        buildProblem(
+            ErrorCode.RESOURCE_NOT_FOUND,
+            "Endpoint not found: " + request.getRequestURI(),
+            request.getRequestURI());
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
   }
 
   @ExceptionHandler(Exception.class)

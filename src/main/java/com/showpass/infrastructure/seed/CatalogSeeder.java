@@ -14,8 +14,6 @@ import com.showpass.domain.model.ShowtimeStatus;
 import com.showpass.domain.port.PasswordHasher;
 import com.showpass.infrastructure.config.ShowPassProperties;
 import com.showpass.infrastructure.seed.VenueLayoutGenerator.VenueArchetype;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -861,14 +859,51 @@ public class CatalogSeeder implements ApplicationRunner {
   }
 
   private String posterUrl(String slug, String title, String category) {
-    String base = properties.app().apiBaseUrl().replaceAll("/$", "");
-    return base
-        + "/api/v1/assets/posters/"
-        + slug
-        + ".svg?title="
-        + URLEncoder.encode(title, StandardCharsets.UTF_8)
-        + "&category="
-        + URLEncoder.encode(category, StandardCharsets.UTF_8);
+    String cat = category == null ? "" : category.toUpperCase();
+    List<String> pool;
+    if (cat.contains("SPORT") || cat.contains("CRICKET") || cat.contains("FOOTBALL")) {
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1000&q=80");
+    } else if (cat.contains("COMEDY")) {
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1585699324551-f6c309eedeca?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1527224857830-43a7acc85260?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=1000&q=80");
+    } else if (cat.contains("THEATRE") || cat.contains("PLAY") || cat.contains("OPERA")) {
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=1000&q=80");
+    } else if (cat.contains("MOVIE") || cat.contains("IMAX") || cat.contains("CINEMA")) {
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1000&q=80");
+    } else if (cat.contains("WORKSHOP") || cat.contains("POTTERY") || cat.contains("ART")) {
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1452860606245-08befc0ff44b?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1000&q=80");
+    } else {
+      // Concerts, Music Festivals, Live Tours
+      pool =
+          List.of(
+              "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=1000&q=80");
+    }
+    int idx = Math.floorMod(slug.hashCode(), pool.size());
+    return pool.get(idx);
   }
 
   private String slugify(String title) {

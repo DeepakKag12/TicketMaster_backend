@@ -389,7 +389,7 @@ public class JdbcTicketStoreAdapter implements TicketStore {
                rl.original_face_value_minor, rl.asking_price_minor,
                rl.platform_fee_minor, rl.buyer_total_minor, rl.currency, rl.status,
                u.full_name AS seller_name,
-               (:viewerId IS NOT NULL AND rl.seller_user_id = :viewerId) AS is_mine
+               (CAST(:viewerId AS uuid) IS NOT NULL AND rl.seller_user_id = CAST(:viewerId AS uuid)) AS is_mine
         FROM resale_listings rl
         JOIN tickets t ON t.id = rl.ticket_id
         JOIN showtimes st ON st.id = rl.showtime_id
